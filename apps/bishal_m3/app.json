@@ -1,8 +1,8 @@
 {
   "id": "bishal_m3",
   "title": "Bishal's M3",
-  "description": "Bishal's personal G80 M3 app, powered by Balkan Automotive. Home and Fuel & Ethanol: the flex blend in the tank, what to fill for your target, and the engine readings. Perception intro on the cluster (needs Cluster renderer).",
-  "version": "0.3.0",
+  "description": "Bishal's personal G80 M3 app, powered by Balkan Automotive. Home and Fuel & Ethanol: the flex blend in the tank, what to fill for your target, and the engine readings. Perception start-up intro and gauge on the cluster (needs Cluster renderer).",
+  "version": "0.4.0",
   "vendor": "custom",
   "loggingId": "OAB1",
   "iconGlyph": "gauge",
@@ -21,6 +21,19 @@
     },
     "de.bmw.infrastructure.EnvironmentalInformation": {
       "ExteriorTemperature": "s"
+    },
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusSwitchDriveDynamicSport2": "rs",
+      "statusFESVehicleDynamicSwitchHMI": "rs",
+      "_optional": "boost and the drive mode on the cluster gauge"
+    },
+    "de.bmw.infotainment.vehicle.Vehicle": {
+      "statusNewCurrentUnitsStatusExt": "rs",
+      "_optional": "the car's pressure unit, for the boost scale"
+    },
+    "de.bmw.infotainment.misc.MDrive": {
+      "controlDisplayMSystems": "rs",
+      "_optional": "M Setup's engine mode on the cluster gauge"
     },
     "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
       "_instances": "SystemFunctionsInternalTasuInst1",
@@ -42,7 +55,11 @@
   ],
   "settings": [
     {"key": "clusterIntro", "label": "Perception intro on the cluster", "type": "bool", "default": true},
-    {"key": "clusterGauge", "label": "Perception gauge in the cluster widget", "type": "bool", "default": false},
+    {"key": "clusterIntroLength", "label": "Intro length", "type": "choice", "default": "full",
+     "options": [["full", "Full (8 s)"], ["short", "Short (4 s)"]], "when": {"clusterIntro": true}},
+    {"key": "clusterIntroHat", "label": "Santa hat in the intro", "type": "choice", "default": "auto",
+     "options": [["auto", "Auto (Dec 1 - Jan 6)"], ["on", "Always"], ["off", "Never"]], "when": {"clusterIntro": true}},
+    {"key": "clusterGauge", "label": "Perception gauge in the cluster widget", "type": "bool", "default": true},
     {"key": "targetE", "label": "Target blend", "type": "number", "unit": "%", "default": 50,
      "steps": [30, 35, 40, 45, 50, 55, 60]},
     {"key": "flexShare", "label": "Ethanol in the pump's flex fuel", "type": "number", "unit": "%", "default": 69,

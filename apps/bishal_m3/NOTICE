@@ -1,0 +1,17 @@
+Third-party parts of bishal_m3
+
+=== cluster widget ===
+Perception widget draft. Original layout, shader, test and generator code for bishal_m3 (MIT). Perception artwork: project-supplied cluster-demo/perception-logo.png; logo.js is the existing 128x127 alpha conversion. No BMW marks included.
+
+Barlow Condensed Bold and SemiBold coverage derived from bimmer-lab/apps cluster_themes atlases gear.json and head.json. Barlow copyright 2017 The Barlow Project Authors; SIL Open Font License 1.1 (OFL.txt). Converted atlas data includes an outlined gear subset and an original plus sign. bimmer-lab sources: MIT (LICENSE-bimmer-lab.txt).
+
+cluster_render_client.js is the unchanged upstream cluster-render Node client under MPL-2.0, with its original attribution/header retained. Do not ship the renderer service with the app. Runtime additions for integration are cluster_widget.js, widget_face.js and widget_assets.js; existing client and logo copies match. Build/test/preview scripts are not runtime dependencies.
+
+Protocol references in idrive-apps/native/cluster-render/PROTOCOL.md: effect rect, UV origin, renderer clock 108,139-142; replacing animations 274-300; font tables and text layout 380-433; bind + shader-driven motion 469-485; ID8 target sizes 1130. Client methods: effect 558; font/owned atlas 597-632; text/setText/textStyle 642-682; uniform 823-837; animate 966-981; drop 992 onward; pixels 1034 onward.
+
+=== cluster intro ===
+Original Perception artwork and Santa hat cut from user-supplied cluster-demo/intro/pcx_00045.png and pcx_00090.png; supplied for this project. No OEM end-card art in the runtime or preview. source-sheet.png is a reference contact sheet of the user's original footage only.
+Runtime and preview code: original bishal_m3 draft, MIT. Mock framing and lifecycle adapted from the project's MIT .scratch/cluster-probe. Depends on the existing unchanged Robert Nisipeanu cluster_render_client.js (MPL-2.0); no renderer service or fonts bundled.
+Integration: copy cluster-intro.js, intro-score.js, intro-logo.js and intro-hat.js beside the existing client. Start once from the background entry or the normal launch, not both simultaneously. Wire Replay intro to replay() on the returned handle or the module. Stop on teardown. Bool clusterIntro defaults true; clusterIntroLength short/full defaults full; clusterIntroHat auto/on/off defaults auto (Dec 1 through Jan 6, head-unit local date). Missing/unwritable dataDir or inaccessible boot id means process-local suppression only. Marker records scheduling, not proof of display; Replay can retry after a refusal.
+Protocol refs: cluster-render PROTOCOL.md:107-121 z/coordinates/transforms, 139 UV orientation, 304-326 animation fields, eased interpolation and dimensions, 494-502 sampling/alpha, 1130 capabilities. No native bounce mode; use signed settling offsets on successive ease_out segments. On older hellos without curves, interpolation is linear.
+Build: Windows PowerShell generate.ps1 regenerates asset JS. Node make-preview.js regenerates preview.png; preview.html loads the same score and raw assets offline. Test: .tools/node8.exe .scratch/cluster-intro/test.js from project root (Windows named pipe). No build scripts or docs needed in the packaged app.

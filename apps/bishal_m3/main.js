@@ -5,8 +5,9 @@
  * Home: the M-style header with the Balkan Automotive credit and the vehicle speed.
  * Fuel & Ethanol: ethanol in the tank (the DME's when it answers, else the one set by hand), the
  * fuel level and range, what to put in to land on the target blend, and the engine readings.
- * Cluster (cluster.js): the Perception intro on the cluster pop-up and an optional gauge in BMW's widget
- * slot, through the separately installed cluster-render; without it nothing happens.
+ * Cluster: the Perception intro on the cluster pop-up (cluster-intro.js) and the Perception gauge in BMW's
+ * widget slot (cluster_widget.js), each on its own connection to the separately installed cluster-render;
+ * without it neither does anything.
  */
 const mgu = require('./kit/mgu');
 const G = require('./kit/gauges');
@@ -14,7 +15,8 @@ const Car = require('./kit/car');
 const { ReadOnlyDiag } = require('./kit/readonly-diag');
 const { DidReader } = require('./kit/dids');
 const { blend } = require('./blend');
-const cluster = require('./cluster');
+const intro = require('./cluster-intro');
+const widget = require('./cluster_widget');
 
 const W = 1600, H = 520;
 const INK = { white: '#f3f6fc', muted: '#94a4bb', quiet: '#62738b', blue: '#389cff', red: '#eb405c', corn: '#e8c547', panel: '#101b2b', stripe: ['#6fc3ff', '#1f5cb0', '#eb405c'] };
@@ -44,6 +46,30 @@ mgu.run({
         const car = new Car(ctx, ['speed', 'rpm', 'temps'], {
             'de.bmw.infrastructure.EnvironmentalInformation': { ExteriorTemperature: (v) => {
                 const raw = v && v.temperatureExterior; if (typeof raw === 'number' && raw !== 255) x.outsideC = raw * 0.5 - 40;
+            } },
+            // the sport display's boost: 0.01 bar a step, 0.1 psi on a car set to psi (car_vitals / bimmer-lab hud.js, MIT)
+            'de.bmw.infotainment.drivingexcitement.FES': {
+                statusSwitchDriveDynamicSport2: (v) => {
+                    const raw = v && v.displayBoostPressure;
+                    if (typeof raw !== 'number' || raw === 255) return;
+                    x.boostPsi = x.pressUnit === 3 ? raw * 0.1 : raw * 0.01 * 14.5038; x.boostT = Date.now();
+                },
+                // 1-3 Sport, 4-6 Comfort, 7-9 Eco Pro; an M car's FES stays on Comfort, so MDrive wins once it speaks
+                statusFESVehicleDynamicSwitchHMI: (v) => {
+                    const n = Number(v && v.actualValueModeDrivingExperience);
+                    const m = n === 2 ? 'SPORT+' : n >= 1 && n <= 3 ? 'SPORT' : n >= 4 && n <= 6 ? 'COMFORT' : n >= 7 && n <= 9 ? 'ECO PRO' : null;
+                    if (m) x.modeFes = m;
+                },
+            },
+            'de.bmw.infotainment.vehicle.Vehicle': { statusNewCurrentUnitsStatusExt: (v) => {
+                const p = Number(v && v.unitOfMeasurementAirPressure); if (p >= 1 && p <= 3) x.pressUnit = p;
+            } },
+            // M Setup's engine mode: 1 Efficient, 2 Sport, 3 Sport+ (bimmer-lab hud.js mEngineModeOf, issue #8)
+            'de.bmw.infotainment.misc.MDrive': { controlDisplayMSystems: (v) => {
+                let n = v && typeof v === 'object' ? v.controlDisplayEngineMode : v;
+                if (typeof n === 'string') n = /^\d+$/.test(n.trim()) ? Number(n.trim()) : { KOMFORT: 1, SPORT: 2, SPORT_PLUS: 3 }[n.trim().toUpperCase()];
+                const m = n === 1 ? 'EFFICIENT' : n === 2 ? 'SPORT' : n === 3 ? 'SPORT+' : null;
+                if (m) x.modeM = m;
             } },
         });
         // the cluster may not notify the tank level: read it again every 10 s
@@ -133,6 +159,7 @@ mgu.run({
             cv.text(G.isNum(s.eNow) ? 'E' + Math.round(s.eNow) : 'E--', 1552, 380, 84, INK.corn, { align: 'right', font: 'bold' });
             cv.text('target E' + s.target + ' / Fuel & Ethanol page', 1552, 420, 20, INK.quiet, { align: 'right' });
             cv.text('v' + ctx.spec.version, 1552, 498, 18, INK.quiet, { align: 'right' });
+            G.button(cv, ctx.theme(), 1100, 450, 260, 52, 'Replay intro', () => { intro.replay(); return render(); }, { key: 'intro' });
         }
 
         /* ---------- Fuel & Ethanol ---------- */
@@ -231,6 +258,16 @@ mgu.run({
         render().then(() => log.info('first frame done')).catch((e) => log.warn('first render: ' + e));
 
         // the gear is the kit's guess from rpm and speed: no gearbox interface in the manifest
-        cluster.start(ctx, { data: () => { const d = car.data(); return { rpm: d.rpm, gear: d.gear, ethanol: fuelState(d).eNow }; } });
+        intro.start(ctx, {});
+        widget.start(ctx, { data: () => {
+            const d = car.data(), s = fuelState(d), demo = d.demo;
+            const fresh = (t) => demo || Date.now() - (t || 0) < 5000;
+            return {
+                rpm: d.rpm, speed: d.speed, gear: d.gear, coolant: d.coolant, oil: d.oil,
+                boost: demo ? 18 * Math.max(0, (d.rpm - 2500) / 4500) : fresh(x.boostT) ? x.boostPsi : null,
+                ethanol: s.eNow, fuelPct: s.liveL !== null ? s.liveL / s.tankL * 100 : null,
+                mode: x.modeM || x.modeFes || null, demo,
+            };
+        } });
     },
 });
