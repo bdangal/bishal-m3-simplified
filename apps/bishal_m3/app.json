@@ -1,0 +1,66 @@
+{
+  "id": "bishal_m3",
+  "title": "Bishal's M3",
+  "description": "Bishal's personal G80 M3 app, powered by Balkan Automotive. Home and Fuel & Ethanol: the flex blend in the tank, what to fill for your target, and the engine readings.",
+  "version": "0.2.0",
+  "vendor": "custom",
+  "loggingId": "OAB1",
+  "iconGlyph": "gauge",
+  "mguHmi": ["ID7", "ID8"],
+  "requires": { "idrive7-renderd": "2.1.15" },
+  "signals": {
+    "de.bmw.infotainment.vehicle.Vehicle2": {
+      "statusCarSpeed2": "rs"
+    },
+    "de.bmw.infotainment.vehicle.CDS": {
+      "statusEngineTemperature": "rs"
+    },
+    "de.bmw.infotainment.KombiIF": {
+      "statusRangeTankStatus": "rs"
+    },
+    "de.bmw.infrastructure.EnvironmentalInformation": {
+      "ExteriorTemperature": "s"
+    },
+    "com.harman.infotainment.systemfunctions.tasu.tasu.InternalTasu": {
+      "_instances": "SystemFunctionsInternalTasuInst1",
+      "_methods": ["sendTasuRequest"],
+      "_broadcasts": ["sendTasuResponse"]
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Bishal's M3",
+      "buttons": [
+        ["BTN_PAGE", "Next page"],
+        ["BTN_PREV", "Previous page"],
+        ["BTN_SETTINGS", "Settings"]
+      ]
+    }
+  ],
+  "settings": [
+    {"key": "targetE", "label": "Target blend", "type": "number", "unit": "%", "default": 50,
+     "steps": [30, 35, 40, 45, 50, 55, 60]},
+    {"key": "flexShare", "label": "Ethanol in the pump's flex fuel", "type": "number", "unit": "%", "default": 69,
+     "steps": [60, 65, 68, 69, 70, 75, 80, 85]},
+    {"key": "pumpShare", "label": "Ethanol in the pump gas (93)", "type": "number", "unit": "%", "default": 10,
+     "steps": [0, 10, 15]},
+    {"key": "tankGal", "label": "Fuel tank size", "type": "number", "unit": "gal", "default": 15.6,
+     "steps": [15.6, 16.6]},
+    {"key": "ethanolSource", "label": "Ethanol in the tank from", "type": "choice", "default": "auto",
+     "options": [["auto", "Auto (engine unit, else by hand)"], ["dme", "Engine unit only"], ["manual", "By hand"]]},
+    {"key": "ethanolNow", "label": "Ethanol in the tank now (by hand)", "type": "number", "unit": "%", "default": 10,
+     "steps": [0, 10, 20, 30, 40, 45, 50, 55, 60, 70, 85], "when": {"ethanolSource": ["auto", "manual"]}},
+    {"key": "tankManual", "label": "Fuel in the tank (when the car sends none)", "type": "number", "unit": "gal", "default": 4,
+     "steps": [2, 4, 6, 8, 10, 12], "hidden": true},
+    {"key": "theme", "label": "Colour theme", "type": "choice", "default": "m_tricolour",
+     "options": [["m_red", "M Red"], ["m_tricolour", "M Tricolour"], ["ice", "Ice White"], ["amber", "Night Amber"]]},
+    {"key": "layout", "label": "Screen layout", "type": "choice", "default": "full",
+     "options": [["full", "Full screen"], ["standard", "Standard"]]},
+    {"key": "renderer", "label": "Renderer", "type": "choice", "default": "auto",
+     "options": [["auto", "GPU 60 fps (default)"], ["software", "Software"]]},
+    {"key": "demo", "label": "Demo data", "type": "choice", "default": "auto",
+     "options": [["auto", "Auto"], ["on", "Always"], ["off", "Never"]]}
+  ]
+}
