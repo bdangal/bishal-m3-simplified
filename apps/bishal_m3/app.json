@@ -1,8 +1,8 @@
 {
   "id": "bishal_m3",
   "title": "Bishal's M3",
-  "description": "Bishal's personal G80 M3 app, powered by Balkan Automotive. Home and Fuel & Ethanol: the flex blend in the tank, what to fill for your target, and the engine readings.",
-  "version": "0.2.0",
+  "description": "Bishal's personal G80 M3 app, powered by Balkan Automotive. Home and Fuel & Ethanol: the flex blend in the tank, what to fill for your target, and the engine readings. Perception intro on the cluster (needs Cluster renderer).",
+  "version": "0.3.0",
   "vendor": "custom",
   "loggingId": "OAB1",
   "iconGlyph": "gauge",
@@ -13,6 +13,7 @@
       "statusCarSpeed2": "rs"
     },
     "de.bmw.infotainment.vehicle.CDS": {
+      "statusEngineSpeed2": "rs",
       "statusEngineTemperature": "rs"
     },
     "de.bmw.infotainment.KombiIF": {
@@ -40,6 +41,8 @@
     }
   ],
   "settings": [
+    {"key": "clusterIntro", "label": "Perception intro on the cluster", "type": "bool", "default": true},
+    {"key": "clusterGauge", "label": "Perception gauge in the cluster widget", "type": "bool", "default": false},
     {"key": "targetE", "label": "Target blend", "type": "number", "unit": "%", "default": 50,
      "steps": [30, 35, 40, 45, 50, 55, 60]},
     {"key": "flexShare", "label": "Ethanol in the pump's flex fuel", "type": "number", "unit": "%", "default": 69,

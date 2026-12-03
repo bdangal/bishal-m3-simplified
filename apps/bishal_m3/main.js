@@ -5,6 +5,8 @@
  * Home: the M-style header with the Balkan Automotive credit and the vehicle speed.
  * Fuel & Ethanol: ethanol in the tank (the DME's when it answers, else the one set by hand), the
  * fuel level and range, what to put in to land on the target blend, and the engine readings.
+ * Cluster (cluster.js): the Perception intro on the cluster pop-up and an optional gauge in BMW's widget
+ * slot, through the separately installed cluster-render; without it nothing happens.
  */
 const mgu = require('./kit/mgu');
 const G = require('./kit/gauges');
@@ -12,6 +14,7 @@ const Car = require('./kit/car');
 const { ReadOnlyDiag } = require('./kit/readonly-diag');
 const { DidReader } = require('./kit/dids');
 const { blend } = require('./blend');
+const cluster = require('./cluster');
 
 const W = 1600, H = 520;
 const INK = { white: '#f3f6fc', muted: '#94a4bb', quiet: '#62738b', blue: '#389cff', red: '#eb405c', corn: '#e8c547', panel: '#101b2b', stripe: ['#6fc3ff', '#1f5cb0', '#eb405c'] };
@@ -38,7 +41,7 @@ mgu.run({
     async start(ctx) {
         const { ui, log, settings } = ctx;
         const x = {};   // readings Car doesn't keep: { tankL, tankT, rangeKm, odoKm, outsideC, ethanol, ethanolSrc, iatC, volts }
-        const car = new Car(ctx, ['speed', 'temps'], {
+        const car = new Car(ctx, ['speed', 'rpm', 'temps'], {
             'de.bmw.infrastructure.EnvironmentalInformation': { ExteriorTemperature: (v) => {
                 const raw = v && v.temperatureExterior; if (typeof raw === 'number' && raw !== 255) x.outsideC = raw * 0.5 - 40;
             } },
@@ -226,5 +229,8 @@ mgu.run({
         settings.onChange(() => render());
         ctx.loop('MAIN', 6, render);
         render().then(() => log.info('first frame done')).catch((e) => log.warn('first render: ' + e));
+
+        // the gear is the kit's guess from rpm and speed: no gearbox interface in the manifest
+        cluster.start(ctx, { data: () => { const d = car.data(); return { rpm: d.rpm, gear: d.gear, ethanol: fuelState(d).eNow }; } });
     },
 });
