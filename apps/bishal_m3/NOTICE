@@ -15,3 +15,55 @@ Runtime and preview code: original bishal_m3 draft, MIT. Mock framing and lifecy
 Integration: copy cluster-intro.js, intro-score.js, intro-logo.js and intro-hat.js beside the existing client. Start once from the background entry or the normal launch, not both simultaneously. Wire Replay intro to replay() on the returned handle or the module. Stop on teardown. Bool clusterIntro defaults true; clusterIntroLength short/full defaults full; clusterIntroHat auto/on/off defaults auto (Dec 1 through Jan 6, head-unit local date). Missing/unwritable dataDir or inaccessible boot id means process-local suppression only. Marker records scheduling, not proof of display; Replay can retry after a refusal.
 Protocol refs: cluster-render PROTOCOL.md:107-121 z/coordinates/transforms, 139 UV orientation, 304-326 animation fields, eased interpolation and dimensions, 494-502 sampling/alpha, 1130 capabilities. No native bounce mode; use signed settling offsets on successive ease_out segments. On older hellos without curves, interpolation is linear.
 Build: Windows PowerShell generate.ps1 regenerates asset JS. Node make-preview.js regenerates preview.png; preview.html loads the same score and raw assets offline. Test: .tools/node8.exe .scratch/cluster-intro/test.js from project root (Windows named pipe). No build scripts or docs needed in the packaged app.
+
+=== seat lights ===
+seat_light.js, seat_uds.js and seatlights.js are adapted from Seat Lights by Andrei Grab, https://github.com/grabandrey/idrive-apps/tree/main/packages/seatlights (app/src/seat_light.js, uds.js, lamps.js and ida_seatlights.js at commit 919dc69b31f3898f9b5dc705f66d28682d8e7371, version 1.4.0), MIT licence below (also LICENSE-seatlights.txt). Upstream in turn follows the MIT idrive7-apps kit's TASU usage (kit/runtime/diag.js here).
+Changes for bishal_m3: runs on this kit's diag.js, settings, Stop all and background entry instead of its own SOME/IP link, settings file, log and screen; no seat pictures, renderer client or font copied. The record-layout sweep was removed: only the one record the owner confirms is ever allowed, a permanent refusal gives up at once, and the first hold of a run is read back. A refusal while driving is asked again once the car stands (or after 30 s), not every 2 s. Nothing is held while the vehicle state is unknown, with demo data or during Stop all. Upstream's output 45 mapping was found on a G87 M2 and is not verified on a G80. Setup and limits: docs/seat-lights.md.
+
+MIT License
+
+Copyright (c) 2026 Andrei Grab
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+=== blind spot ===
+blindspot.js, blindconfig.js, blindturn.js, blinddrive.js, blinddecide.js, blindcamera.js, blindcamsvc.js, blindlink.js, blindview.js, blinddrivers.js and blindshot.js are from Blind Spot by SzymonStach19, https://github.com/SzymonStach19/szs-blindspot (apps/szs_blindspot at commit fd35123bf5261092a7dfdf23d2a52ffcb2388c74, version 0.4.1), MIT licence below (also LICENSE-blindspot.txt). Upstream's own NOTICE: the turn signal's names and numbers and the kit's speed scaling and gear decoding come from cauliflowermossgrape/idrive7-apps (MIT); the camera unit's service names, methods, numbers and behaviour were learned from IterioDev/car-apps (PolyForm Strict 1.0.0) as facts only, no code of those apps. The video program it talks to (native/szs-sidecam, GPL-3.0-or-later) is not part of this app: it only talks to it over a socket.
+Changes for bishal_m3: modules renamed blind*.js; blindspot.js is upstream main.js's state and wiring started from the kit's background entry, without its page (the page is bishal_m3's own). It stays asleep (no watch, socket or timer) until switched on, the page is shown, a test is asked, or a crash left a view of its own to give back; the switch (active) defaults off and counts only when true; the test needs a speed the car sent under 5 km/h, a known gear and no hazard lights; leaving D, R, the hazard lights, switching off, Stop all and quiet() give the camera back at once (blindcamera.js want.release), and a client let go that way is attached again without the 10 s retry pause; a view asked for but not yet reported by the camera unit is no longer forgotten by a give-back or by release() (upstream left it on). Memo files are blind-camera/view/drivers.json.
+
+MIT License
+
+Copyright (c) 2026 SzymonStach19
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -32,6 +32,12 @@ apps/live_data/catalog/
 apps/doom/*.wad
 kit/tools/.font-cache/
 
+# local scratch: portable Node for tests, fetched upstream sources
+/.scratch/
+# szs-sidecam: build output, and the car's own libraries copied for id8/abi_from_libs.py (their names go in id8/abi)
+native/szs-sidecam/build/
+native/szs-sidecam/id8/libs/
+
 # Local vehicle diagnostics and build packages (packages contain the owner's SDK)
 /work/
 /captures/

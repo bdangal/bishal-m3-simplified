@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 SzymonStach19
+# Changed for bishal_m3 (G80, iDrive 8), 2026-12-20: from package/szs-sidecam.socket, renamed for the iDrive 8 tool.
+[Unit]
+Description=szs-sidecam socket (iDrive 8, experimental): what the Blind Spot app asks
+
+[Socket]
+# The same path as iDrive 7's, so the app's link needs no change. The app's first connection starts the service.
+ListenStream=/dev/shm/szs-sidecam/sidecam.sock
+DirectoryMode=0755
+SocketMode=0660
+# Every app's process has tm_oap_app as a supplementary group.
+SocketGroup=tm_oap_app
+Service=szs-sidecam-id8.service
+
+[Install]
+WantedBy=sockets.target

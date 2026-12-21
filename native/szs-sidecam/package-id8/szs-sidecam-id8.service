@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 SzymonStach19
+# Changed for bishal_m3 (G80, iDrive 8), 2026-12-20: from package/szs-sidecam.service: the iDrive 8 tool's path and
+# socket, and --map. The user, the groups and the order after the media bus are iDrive 7's (waze-on-cluster.service);
+# on iDrive 8 they are unverified (docs/blindspot.md, stationary checks).
+[Unit]
+Description=szs-sidecam (iDrive 8, experimental): a side camera's picture on the cluster's map while the Blind Spot app asks for it
+RequiresMountsFor=/var/opt
+Requires=szs-sidecam-id8.socket
+# It draws through the shared cluster renderer, whose own socket starts it.
+Wants=cluster-render.socket
+After=local-fs.target szs-sidecam-id8.socket cluster-render.socket
+# The media bus the camera's stream is on. For the order only: without them it starts all the same.
+After=ufipc_daemon.service avbstreamhandler.service
+
+[Service]
+# hmi_5000 may use the graphics chip's decoder, mgu_ufipc joins the media bus, tm_oap_app reaches the renderer.
+User=hmi_5000
+Group=hmi_5000
+SupplementaryGroups=mgu_ufipc tm_oap_app
+# A piece of the stream asked by hand goes there; it stays until the next start of the head unit.
+RuntimeDirectory=szs-sidecam
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+# iDrive 8's map target is 874x749 (cluster-render's hello); a video layer is at most 720 high, its width a multiple of 4.
+ExecStart=/var/opt/szs-sidecam-id8/current/szs-sidecam --map 872x720
+# The head unit's default is to throw a service's words away.
+StandardOutput=journal
+StandardError=journal
+# Level with the head unit's own screens, not ahead of them.
+Slice=standard.slice
+MemoryLimit=256M
+TasksMax=64
+LimitCORE=1
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+Restart=on-failure
+# Clear of systemd's limit (5 starts in 10 s), which would also close the socket until the next start of the car.
+RestartSec=5

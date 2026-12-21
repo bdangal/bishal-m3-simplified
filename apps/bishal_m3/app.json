@@ -1,14 +1,34 @@
 {
   "id": "bishal_m3",
   "title": "Bishal's M3",
-  "description": "Bishal's personal G80 M3 app, powered by Balkan Automotive. Home and Fuel & Ethanol: the flex blend in the tank, what to fill for your target, and the engine readings. Perception start-up intro and gauge on the cluster (needs Cluster renderer).",
-  "version": "0.4.0",
+  "description": "Bishal's personal G80 M3 app, powered by Balkan Automotive. Home and Fuel & Ethanol: the flex blend in the tank, what to fill for your target, and the engine readings. Perception start-up intro and gauge on the cluster (needs Cluster renderer). Optional turn-signal side cameras on the cluster map. Experimental front headrest lights may also illuminate the exterior door handles.",
+  "version": "0.5.0",
+  "autostart": true,
   "vendor": "custom",
   "loggingId": "OAB1",
   "iconGlyph": "gauge",
   "mguHmi": ["ID7", "ID8"],
   "requires": { "idrive7-renderd": "2.1.15" },
   "signals": {
+    "de.bmw.body.Light": {
+      "StatusFunctionsIndicators": "s",
+      "_optional": "the turn signal: without it only the test on the app's page shows the camera"
+    },
+    "de.bmw.infrastructure.VehicleInformation": {
+      "statusGearboxDrive": "s",
+      "DataPowerTrain2": "s",
+      "_optional": "the gear: the signal shows the camera only in D, so without it only the test on the app's page does; not in D for a while: the cameras are given back"
+    },
+    "de.bmw.infotainment.video.cameraproxy.ICAM2Proxy": {
+      "currentState": "rs",
+      "_methods": ["clientAttach", "clientDetach", "changeState"],
+      "_optional": "asks the camera unit for the side camera (one of two ways)"
+    },
+    "de.bmw.dass.XView3D": {
+      "CurrentState": "rs",
+      "_methods": ["changePerspective"],
+      "_optional": "asks the camera unit for the side camera (the other way, for cars where the first is ignored)"
+    },
     "de.bmw.infotainment.vehicle.Vehicle2": {
       "statusCarSpeed2": "rs"
     },
@@ -21,6 +41,10 @@
     },
     "de.bmw.infrastructure.EnvironmentalInformation": {
       "ExteriorTemperature": "s"
+    },
+    "de.bmw.infrastructure.VehicleCondition": {
+      "VehicleCondition": "s",
+      "_optional": "parked state for the front headrest lights"
     },
     "de.bmw.infotainment.drivingexcitement.FES": {
       "statusSwitchDriveDynamicSport2": "rs",
@@ -60,6 +84,18 @@
     {"key": "clusterIntroHat", "label": "Santa hat in the intro", "type": "choice", "default": "auto",
      "options": [["auto", "Auto (Dec 1 - Jan 6)"], ["on", "Always"], ["off", "Never"]], "when": {"clusterIntro": true}},
     {"key": "clusterGauge", "label": "Perception gauge in the cluster widget", "type": "bool", "default": true},
+    {"key": "seatLights", "label": "Front headrest lights (experimental)", "type": "bool", "default": false,
+     "description": "May also illuminate the exterior door handles."},
+    { "group": "Blind Spot", "key": "active", "label": "Camera with the turn signal", "type": "bool", "default": false },
+    { "group": "Blind Spot", "key": "drivers", "label": "Driver profiles", "type": "choice", "default": "all",
+      "options": [["all", "One switch for everyone"], ["own", "Each has its own switch"]] },
+    { "group": "Blind Spot", "key": "mirror", "label": "Picture as in a mirror", "type": "bool", "default": false, "reset": 1 },
+    { "group": "Blind Spot", "key": "hold", "label": "After the turn signal", "type": "choice", "default": "2",
+      "options": [["0", "Gone at once"], ["1", "1 s more"], ["2", "2 s more"], ["3", "3 s more"], ["5", "5 s more"]] },
+    { "group": "Blind Spot", "key": "minSpeed", "label": "From what speed", "type": "choice", "default": "0",
+      "options": [["0", "Any speed"], ["10", "From 10 km/h"], ["20", "From 20 km/h"], ["30", "From 30 km/h"], ["50", "From 50 km/h"], ["70", "From 70 km/h"]] },
+    { "group": "Blind Spot", "key": "ready", "label": "Cameras", "type": "choice", "default": "signal",
+      "options": [["signal", "Switched on with the turn signal"], ["always", "Ready for the whole drive (quicker)"]] },
     {"key": "targetE", "label": "Target blend", "type": "number", "unit": "%", "default": 50,
      "steps": [30, 35, 40, 45, 50, 55, 60]},
     {"key": "flexShare", "label": "Ethanol in the pump's flex fuel", "type": "number", "unit": "%", "default": 69,

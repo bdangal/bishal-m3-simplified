@@ -8,6 +8,12 @@ Built on [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossg
 
 **0.1.0 is a launch test**: one page with the header, the Balkan Automotive credit, the M-style background and live vehicle speed. Its only job is to prove the app opens and stays open. The other pages (Drive, Track, Cabin, Garage) come back one group at a time, each tested in the car.
 
+**Seat lights** (0.5.0, experimental, off by default): keeps the headrest logos lit once you confirm the body controller
+mapping for your car. Not verified on a G80; read [docs/seat-lights.md](docs/seat-lights.md) before switching it on.
+
+**Blind spot camera service** (experimental, not built or offered): an iDrive 8 port of szs-blindspot's native video
+program in `native/szs-sidecam`. Build path, limits and stationary checks: [docs/blindspot.md](docs/blindspot.md).
+
 ## Install on the car
 
 The app needs the GPU renderer (`idrive7-renderd`) from cauliflowermossgrape/idrive7-apps. It is already on the car if Redline or another app from that source is installed.
@@ -30,4 +36,5 @@ The car runs Node 8.16.2: check app code with `..\.tools\node8.exe --check apps\
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). `kit/renderd` and `kit/emu` keep their own GPL-3.0 notices.
+MIT, see [LICENSE](LICENSE). `kit/renderd` and `kit/emu` keep their own GPL-3.0 notices; `native/szs-sidecam` is
+GPL-3.0-or-later (its `COPYING` and `NOTICE`).

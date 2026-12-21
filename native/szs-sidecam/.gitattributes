@@ -1,0 +1,3 @@
+# Built and run in Linux (docker/): a Windows checkout must not turn these into CRLF.
+* text=auto eol=lf
+package-id8/szs-sidecam binary

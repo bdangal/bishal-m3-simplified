@@ -8,6 +8,8 @@
  * Cluster: the Perception intro on the cluster pop-up (cluster-intro.js) and the Perception gauge in BMW's
  * widget slot (cluster_widget.js), each on its own connection to the separately installed cluster-render;
  * without it neither does anything.
+ * Seat lights (seatlights.js): the seat logos held on through the body controller, from the background entry, only
+ * with the switch ON and a record the owner confirmed for this car (docs/seat-lights.md).
  */
 const mgu = require('./kit/mgu');
 const G = require('./kit/gauges');
@@ -17,11 +19,13 @@ const { DidReader } = require('./kit/dids');
 const { blend } = require('./blend');
 const intro = require('./cluster-intro');
 const widget = require('./cluster_widget');
+const seatlights = require('./seatlights');
+const sidepage = require('./sidepage');
 
 const W = 1600, H = 520;
 const INK = { white: '#f3f6fc', muted: '#94a4bb', quiet: '#62738b', blue: '#389cff', red: '#eb405c', corn: '#e8c547', panel: '#101b2b', stripe: ['#6fc3ff', '#1f5cb0', '#eb405c'] };
 const KMH_TO_MPH = 0.621371192237334, L_PER_GAL = 3.785411784;
-const PAGES = ['Home', 'Fuel & Ethanol'];
+const PAGES = ['Home', 'Fuel & Ethanol', 'Blind Spot'];
 
 // DME (0x12) candidates, first that answers wins. 550D is MG1's PROZENT_ALK_KRST: only a flex-fuel flash fills it.
 const ETHANOL = [
@@ -40,8 +44,19 @@ const VOLTS = [
 const DEMO = { tankL: 22.7, rangeKm: 245, odoKm: 24855, outsideC: 5, ethanol: 44, iatC: 31, volts: 14.2 };
 
 mgu.run({
+    // (every start, with or without the screen; nothing is sent while Seat lights is OFF or unconfirmed)
+    background(bg) {
+        const seat = seatlights.start(bg);
+        let blind = null;
+        try { blind = require('./blindspot').start(bg); } catch (e) { bg.log.warn('Blind Spot unavailable: ' + e); }
+        return { seat, blind };
+    },
+
     async start(ctx) {
         const { ui, log, settings } = ctx;
+        const seat = ctx.background && ctx.background.seat;
+        const blind = ctx.background && ctx.background.blind;
+        if (seat) ctx.settingsRow({ label: 'Seat lights', value: () => seat.state().note, open: () => seatlights.sheet(settings, seat) });
         const x = {};   // readings Car doesn't keep: { tankL, tankT, rangeKm, odoKm, outsideC, ethanol, ethanolSrc, iatC, volts }
         const car = new Car(ctx, ['speed', 'rpm', 'temps'], {
             'de.bmw.infrastructure.EnvironmentalInformation': { ExteriorTemperature: (v) => {
@@ -241,20 +256,30 @@ mgu.run({
             });
         }
 
+        function drawSide(cv, t) {
+            sidepage.draw(cv, t, blind, render);
+        }
+
         async function render() {
             drawnAt = Date.now();
             const t = ctx.theme();
             const cv = ctx.canvas(W, H).clear(t.bg || '#080e18');
-            try { [drawHome, drawFuel][page](cv, t); } catch (e) { log.warn('draw: ' + (e && e.stack || e)); }
-            G.frame(cv, t, PAGES, page, [car.data().demo && { text: 'DEMO' }]);
+            try { [drawHome, drawFuel, drawSide][page](cv, t); } catch (e) { log.warn('draw: ' + (e && e.stack || e)); }
+            G.frame(cv, t, PAGES, page, [page !== 2 && car.data().demo && { text: 'DEMO' }]);
             await ui.image('MAIN_GFX', cv);
         }
 
-        ui.onClick('BTN_PAGE', () => { page = (page + 1) % PAGES.length; return render(); });
-        ui.onClick('BTN_PREV', () => { page = (page + PAGES.length - 1) % PAGES.length; return render(); });
-        ctx.onTab((i) => { if (i >= 0 && i < PAGES.length) page = i; return render(); });
+        function select(i) {
+            if (i >= 0 && i < PAGES.length) page = i;
+            if (page === 2 && blind) blind.wake();
+            return render();
+        }
+        ui.onClick('BTN_PAGE', () => select((page + 1) % PAGES.length));
+        ui.onClick('BTN_PREV', () => select((page + PAGES.length - 1) % PAGES.length));
+        ctx.onTab(select);
         settings.onChange(() => render());
-        ctx.loop('MAIN', 6, render);
+        const loop = ctx.loop('MAIN', 6, render);
+        if (blind) blind.onChange(() => { if (page === 2) loop.kick(); });
         render().then(() => log.info('first frame done')).catch((e) => log.warn('first render: ' + e));
 
         // the gear is the kit's guess from rpm and speed: no gearbox interface in the manifest
