@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Bishal (GitHub: bdangal)
 """The names an iDrive 8 head unit's own libraries have, for linking and checking szs-sidecam against them.
 
-  python3 id8/abi_from_libs.py <folder> [--out id8/abi]   from copies of the car's libraries (docs/blindspot.md)
+  python3 id8/abi_from_libs.py <folder> [--out id8/abi | --check]   from copies of the car's libraries (docs/blindspot.md)
   python3 id8/abi_from_libs.py --list <file>              one library's table, to look at
 
 The libraries are found by their SONAME, whatever the files are called. Written: libmfx, libva, libva-drm and
@@ -152,9 +152,9 @@ def main(argv):
             p = os.path.join(root, f)
             try:
                 elf = Elf(p)
+                so = elf.soname()
             except (ValueError, struct.error, IndexError):
                 continue
-            so = elf.soname()
             if so in WANTED or so in PLATFORM:
                 found.setdefault(so, (p, elf))
     bad = []
@@ -176,12 +176,21 @@ def main(argv):
             print('abi: ' + b)
         print('abi: nothing written; this source does not fit these libraries as they are (docs/blindspot.md)')
         return 1
-    os.makedirs(out, exist_ok=True)
+    tables = {}
     for so, name in WANTED.items():
         path, elf = found[so]
+        if not elf.exports():
+            print('abi: %s has no usable exports; nothing written' % path)
+            return 1
+        tables[name] = table(path, elf)
+    if '--check' in argv:
+        print('abi: ok, inputs checked; nothing written')
+        return 0
+    os.makedirs(out, exist_ok=True)
+    for name, text in tables.items():
         with open(os.path.join(out, name + '.symbols'), 'w', newline='\n') as f:
-            f.write(table(path, elf))
-        print('abi: %s.symbols from %s, %d names' % (name, os.path.basename(path), len(elf.exports())))
+            f.write(text)
+        print('abi: wrote %s.symbols' % name)
     with open(os.path.join(out, 'platform.txt'), 'w', newline='\n') as f:
         f.write('# The car\'s C and C++ libraries, made by id8/abi_from_libs.py\n' + '\n'.join(platform) + '\n')
     print('abi: ok, written to ' + out)

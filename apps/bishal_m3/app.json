@@ -24,6 +24,10 @@
       "_methods": ["clientAttach", "clientDetach", "changeState"],
       "_optional": "asks the camera unit for the side camera (one of two ways)"
     },
+    "de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance": {
+      "lateralCollisionAvoidanceQualifiers": "s",
+      "_optional": "lane-change warning status on the Blind Spot page"
+    },
     "de.bmw.dass.XView3D": {
       "CurrentState": "rs",
       "_methods": ["changePerspective"],

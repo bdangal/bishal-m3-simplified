@@ -39,6 +39,7 @@ const until = async (fn, ms, what) => {
 };
 
 const ICAM = 'de.bmw.infotainment.video.cameraproxy.ICAM2Proxy', XVIEW = 'de.bmw.dass.XView3D';
+const LATERAL = 'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance';
 const SESSION = 'de.bmw.infotainment.personalization.SessionManager';
 const LIGHT = 'de.bmw.body.Light', INFO = 'de.bmw.infrastructure.VehicleInformation', V2 = 'de.bmw.infotainment.vehicle.Vehicle2';
 // every interface, field and method the blind code used against the fakes, held against app.json at the end
@@ -172,6 +173,9 @@ const LEFT = (v) => v && v.application === 'DR_ACTIVE' && v.perspective === 3;
         r.car.gear('P');
         ok(r.side.model().act.test('up') === null, 'test refused: not a side');
         ok(r.side.model().act.test('left') === 'left', 'test taken: standing still in P');
+        r.car.gear('D');
+        r.car.h[LATERAL].lateralCollisionAvoidanceQualifiers({ statusLaneChangeWarning: { statusLaneChangeWarningLeft: 1 } });
+        assert.deepStrictEqual(r.side.model().laneAlert, { side: null, reports: 1, matches: 0 }, 'manual test in D is not a turn');
         await until(() => LEFT(r.car.lastView()), 3000, 'left asked');
         ok(r.car.calls[0][0] === 'clientAttach' && r.car.lastView().mode === 'MODE_MOSAIK', 'test: attached, the left camera asked (DR_ACTIVE, perspective 3)');
         await until(() => r.net.last() && r.net.last().op === 'show' && r.side.model().cam.phase === 'on', 1500, 'show');
@@ -358,6 +362,86 @@ const LEFT = (v) => v && v.application === 'DR_ACTIVE' && v.perspective === 3;
         r.done();
     }
 
+    /* ---------- read-only lane warnings, even with the camera off and video unavailable ---------- */
+    {
+        const r = rig({}, { up: false });
+        const read = () => r.side.model().laneWarning;
+        const is = (left, right) => { const v = read(); return v.left === left && v.right === right; };
+        ok(is('unknown', 'unknown'), 'lane warning: unknown until the car reports');
+        assert(r.car.h[LATERAL], 'lane warning subscription is registered');
+        const receive = r.car.h[LATERAL].lateralCollisionAvoidanceQualifiers;
+        const send = (l, r) => receive({ statusLaneChangeWarning: { statusLaneChangeWarningLeft: l, statusLaneChangeWarningRight: r } });
+        const updates = [];
+        r.side.onChange(() => updates.push(read()));
+        const alert = () => r.side.model().laneAlert;
+        const expectAlert = (side, reports, matches) => assert.deepStrictEqual(alert(), { side, reports, matches });
+        expectAlert(null, 0, 0);
+        r.car.turn(7);
+        send(0, 1);
+        expectAlert(null, 2, 0);
+        r.car.gear('D');
+        expectAlert(null, 2, 0);
+        r.car.turn(8);
+        expectAlert('right', 2, 1);
+        send(0, 1); send(undefined, 3);
+        expectAlert('right', 5, 1);
+        r.car.turn(1);
+        expectAlert(null, 5, 1);
+        r.car.turn(7);
+        send(1, 0);
+        expectAlert('left', 7, 2);
+        r.car.turn(0);
+        expectAlert(null, 7, 2);
+        r.car.turn(7);
+        r.panic(true);
+        send(1, 255);
+        expectAlert(null, 8, 3);
+        r.settings.set('demo', 'on');
+        r.panic(false);
+        expectAlert(null, 8, 3);
+        r.settings.set('demo', 'off');
+        expectAlert('left', 8, 4);
+        r.car.gear('R');
+        expectAlert(null, 8, 4);
+        send(1, 3);
+        ok(is('warning', 'acute'), 'lane warning: left 1 warns, right 3 is acute');
+        await until(() => updates.some((v) => v.right === 'acute'), 500, 'lane warning change');
+        send(2, 0);
+        ok(is('acute', 'inactive'), 'lane warning: 2 is acute and explicit 0 is inactive');
+        send('WARNING_LEFT', 'ACUTE_WARNING_RIGHT');
+        ok(is('warning', 'acute'), 'lane warning: named enums retain side and severity');
+        send('WARNING_RIGHT', 255);
+        ok(is('unknown', 'unknown'), 'lane warning: wrong-side enum and unsupported code are unknown');
+        send(undefined, 1);
+        ok(is('unknown', 'warning'), 'lane warning: a missing side does not erase the other side');
+        receive({ qualifierLaneChangeWarning: 9 });
+        ok(is('unknown', 'unknown'), 'lane warning: availability alone is not a side report');
+        send(1, 2); receive({ statusLaneChangeWarning: 'malformed' });
+        ok(is('unknown', 'unknown'), 'lane warning: malformed payload invalidates the prior report');
+        r.car.gear('D');
+        r.settings.set('hold', '5');
+        r.settings.set('active', true);
+        send(1, 2);
+        expectAlert('left', 19, 5);
+        r.car.turn(0);
+        assert.strictEqual(r.side.model().now.why, 'hold');
+        expectAlert(null, 19, 5);
+        r.car.turn(7);
+        expectAlert('left', 19, 6);
+        r.settings.set('active', false);
+        await until(() => updates[updates.length - 1].right === 'acute', 500, 'fresh lane warning');
+        await until(() => updates[updates.length - 1].right === 'unknown', 3000, 'stale lane warning notification');
+        ok(is('unknown', 'unknown') && r.car.calls.length === 0 && !r.side.model().program && r.side.model().now.side === null,
+            'lane warning: silence expires both sides, with no camera calls or show decision');
+        expectAlert(null, 19, 6);
+        send(1, 2);
+        expectAlert('left', 21, 7);
+        r.app.emit('shutdown');
+        send(2, 3);
+        expectAlert(null, 21, 7);
+        ok(is('unknown', 'unknown'), 'lane warning: shutdown clears data and ignores late reports');
+    }
+
     /* ---------- missing capabilities ---------- */
     {
         const r = rig({ active: true }, { up: false });
@@ -375,7 +459,7 @@ const LEFT = (v) => v && v.application === 'DR_ACTIVE' && v.perspective === 3;
             settings: fakeSettings({ active: true }), signals, spec: { id: 'bishal_m3' }, dataDir: null }, { net: fakeNet() });
         await wait(600);
         const m = side.model();
-        ok(m.cam.phase === 'idle' && m.stage === undefined && !lines.some((l) => /^ERROR/.test(l)), 'no services in the manifest: nothing asked, no error thrown');
+        ok(m.cam.phase === 'idle' && m.stage === undefined && m.laneWarning.left === 'unknown' && m.laneWarning.right === 'unknown' && !lines.some((l) => /^ERROR/.test(l)), 'no services in the manifest: nothing asked, no error thrown');
         side.stop();
     }
 
@@ -430,6 +514,7 @@ const LEFT = (v) => v && v.application === 'DR_ACTIVE' && v.perspective === 3;
         });
         ok(Object.keys(used).length >= 5 && !gaps.length, 'app.json declares every interface, field and method used (' + Object.keys(used).length + ' interfaces)' + (gaps.length ? '; missing ' + gaps.join(', ') : ''));
         ['de.bmw.body.Light', INFO, 'de.bmw.infotainment.video.cameraproxy.ICAM2Proxy', 'de.bmw.dass.XView3D'].forEach((i) => assert(spec.signals[i]._optional, i + ' is _optional'));
+        ok(spec.signals[LATERAL]._optional && spec.signals[LATERAL].lateralCollisionAvoidanceQualifiers === 's', 'app.json: lane warning interface is optional and subscription-only');
         ok(/"r/.test(JSON.stringify(spec.signals[V2].statusCarSpeed2)) && spec.signals[ICAM].currentState === 'rs' && spec.signals[XVIEW].CurrentState === 'rs',
             'app.json: speed and both camera states readable and notified; the camera interfaces optional');
     }

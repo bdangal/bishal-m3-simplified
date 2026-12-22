@@ -45,12 +45,20 @@ The program has to load on the head unit and find the same libraries, symbols, u
 
 Do not treat the unknown rows as settled until the stationary checks below have answered them.
 
-## Building (Linux or macOS with Docker; not possible on this Windows PC)
+## Building and staging offline
 
-This PC has no Docker, WSL, make or C++ compiler, so the commands below have **not been run**. Only the Python and
-Node checks have been.
+From the repository root, run `python3 native/szs-sidecam/id8/package.py --dry-run` to check inputs without
+writing files or starting a container (`python` on this Windows PC). Missing inputs cause a nonzero exit.
+A build needs Python 3, Node (Node 8 works), and a Linux or macOS Docker host with local bind mounts and
+linux/amd64 support (native or emulated). No host make, compiler, WSL, or ELF utilities are needed.
+The Windows preflight finds `.scratch/tools/node8.exe` if Node is not on PATH; use `--node PATH` to override.
 
-1. **The car's library names.** On the head unit, copy the libraries without changing anything (read-only; `cp -L`
+1. **Local build image.** Load a previously prepared `szs-sidecam-build:1` linux/amd64 image into Docker.
+   On a connected build host, prepare it with `docker build --platform linux/amd64 -t szs-sidecam-build:1 native/szs-sidecam/docker`,
+   then transfer it via `docker save` / `docker load` if needed. Image preparation can need network access;
+   the packaging command never pulls or builds an image and runs the container with networking disabled.
+
+2. **The car's libraries.** On the head unit, copy the libraries without changing anything (read-only; `cp -L`
    follows symlinks). Then move the folder to `native/szs-sidecam/id8/libs/`. It is gitignored: never commit BMW's or
    Intel's libraries.
    ```
@@ -58,26 +66,37 @@ Node checks have been.
      /usr/lib/libias-media_transport-avb_ufipc_bridge.so.1* /lib/libc.so.6 /usr/lib/libstdc++.so.6 /lib/libgcc_s.so.1 /tmp/abi/
    ```
    (Paths are iDrive 7's. If a file is missing, look for it with `ls /usr/lib /lib | grep -E 'mfx|libva|avb|stdc'`.)
-2. `python3 native/szs-sidecam/id8/abi_from_libs.py native/szs-sidecam/id8/libs` writes `id8/abi/*.symbols` and
-   `platform.txt`. It writes nothing if a library is missing or too old. That means this source does not fit the car.
-3. `make -C native/szs-sidecam -j8 test`: upstream's unit, socket, screen, decoder and stream tests (sanitizers). This
-   includes the `--map` area test in `test/unit_test.cpp`.
-4. `make -C native/szs-sidecam package-id8`: builds in Ubuntu 18.04 (glibc 2.27, g++ 7), links against stubs made from
-   `id8/abi`, and runs `docker/check.sh` against those names (loader, libraries, symbol versions, no timed condition
-   waits). Then it copies the program, `BUILD_INFO` and the licences into `package-id8/`.
-5. `node native/szs-sidecam/id8/check_package.js` must print `ok`. It refuses upstream's iDrive 7 file, a build checked
-   against `vendor/waze-on-cluster/abi` (iDrive 7's), `.symbols` changed since the build, a missing licence file, a
-   loader other than the unit's, and any app that `requires` the tool.
+3. **One command on that host:**
+   ```sh
+   python3 native/szs-sidecam/id8/package.py --stage-store
+   ```
+   Omit `--stage-store` to stage the package without adding a Store entry. `--libs PATH` selects a different
+   library-copy directory; `--jobs N` controls parallelism. The command generates the ABI from those copies
+   (never ID7's), runs the sanitizer-enabled unit/socket/screen/decoder tests, and builds in Ubuntu 18.04 using
+   `docker/car.mk` and `docker/check.sh`. The standard image does not include FFmpeg, so it does not run the optional
+   real H.264 stream tests. The packaging container receives a clean source snapshot and the generated ABI,
+   not the head unit libraries. The image build uses `docker/` as its context and includes only the Dockerfile.
+   Use the Python workflow with OEM copies present; the legacy Makefile Docker targets bind the native tree.
+4. **Result:** the command prints a validated staging path under `native/szs-sidecam/build/id8-stage-*`.
+   Inside are repo-relative `native/szs-sidecam/id8/abi/` and `native/szs-sidecam/package-id8/` directories,
+   plus the candidate `mgu-repo.json`. It runs `check_package.js` against that tree, including snapshots of
+   the app manifests for dependency checks. No live files are replaced, no files are staged in Git, and nothing
+   is installed. Failed builds leave no candidate staging tree.
+
+This PC has Python and the portable Node, but lacks the ID8 library copies and Docker. The offline build and
+Docker tests cannot run here.
 
 `make car-test RENDERER_SRC=<cluster-render>` still runs upstream's whole-program scenes with stand-ins. It uses
 iDrive 7's names and a 1088x480 map, so it proves behaviour, not iDrive 8 compatibility.
 
 ## Installing (optional)
 
-Only after step 5 passes, and on a branch:
+Only after the staging workflow passes, and on a branch:
 
-1. Commit `package-id8/` with its binary. The Store installs from git, so the binary has to be in the repository.
-2. Offer it in `mgu-repo.json`:
+1. Copy the staged `package-id8/` and `id8/abi/` to their corresponding paths. Do not copy the app manifest
+   snapshots or the input libraries. The Store installs from git, so the validated binary and its ABI tables have
+   to be in the repository to publish the package.
+2. Review the staged `mgu-repo.json` and apply only the intended entry to the live manifest:
    ```json
    "tools": [
      { "id": "szs-sidecam-id8", "path": "native/szs-sidecam/package-id8", "title": "Side camera video (iDrive 8, experimental)",
@@ -99,6 +118,14 @@ box, optional lit/zoom/across/down/mirror), `hide`, `sample`. On iDrive 8 a box 
 target's top-left, or it is refused as `the box is not on the map`. Bishal's M3 asks for exactly that
 (`apps/bishal_m3/blindconfig.js` `map`; `kit/tools/test_blindspot.js` holds it against the unit's `--map`). The service replies with a state line about twice
 a second while asked. Its `fault` (`renderer`, `refused`, `held`, `stream`, `decoder`) says what is missing.
+
+The Blind Spot page also shows an optional, read-only BMW **Lane Change Warning** status for each side.
+It uses OEM `statusLaneChangeWarning` reports from `LateralCollisionAvoidance`, not camera frames, and can
+show a report even when the video service is offline. **Warning** and **Acute** are OEM-reported levels;
+**Inactive** means a fresh report explicitly says that side is inactive. **Unavailable** means there is no
+fresh, recognized status for that side (for example, no report, an unsupported value, or a report that expired).
+A report expires two seconds after receipt unless refreshed. Neither Inactive nor Unavailable means the lane
+is clear. This app does not support audio alerts for this readout.
 
 ## Stationary checks (parked, P, ignition on)
 
@@ -134,3 +161,22 @@ answered here.
   everything moves).
 - No build has been made from this tree. The C++ changes (`--map`, the hello log, its unit test) have not been
   compiled here.
+
+## Read-only BMW lane warning
+
+When the controller is awake, `model().laneWarning` reports each side as `unknown`, `inactive`, `warning`, or
+`acute`. The optional BMW subscription expires after two seconds of silence. Unknown or inactive does not mean
+that the lane is clear.
+
+`model().laneAlert` exposes `{ side, reports, matches }` independently of camera enablement and video availability:
+
+- `side` is `left` or `right` only in D when the real directional signal and a fresh warning or acute warning
+  agree. Hazards, a manual camera test, and camera hold after cancellation cannot trigger it. Stop all, quiet,
+  forced demo, and shutdown suppress it. Demo data never supplies any alert input.
+- `reports` counts each valid BMW side field received (including inactive and repeated reports); a payload with
+  two valid side fields counts twice. Missing, malformed, or unknown values do not count.
+- `matches` counts the start of each continuous same-side overlap. Either input can arrive first. Repeated
+  reports and severity changes do not start a new match; loss of eligibility or expiry ends the overlap.
+
+Both counts are in-memory for the controller session. The alert does not play audio or send car commands.
+The offline tests use simulated report delivery, not the car's SOME/IP service.

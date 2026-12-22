@@ -5,7 +5,8 @@
  *
  *   const side = require('./blindspot').start(bg);      bg = the kit's background ctx; never throws
  *   side.model()   upstream main.js model(): { act: { test, step, reset }, now, turn, turnSeen, speed, stage, active, cam,
- *                  program, state, view, mirror, own, cfg } plus awake and blocked (null | 'stop' | 'quiet'); wakes it
+ *                  program, state, view, mirror, own, cfg } plus awake, blocked (null | 'stop' | 'quiet') and
+ *                  laneWarning: { left, right }, laneAlert: { side, reports, matches }; wakes it
  *   side.onChange(fn) -> unsubscribe     side.wake()     side.quiet(on)     side.stop() -> promise     side.status()
  *
  * Contract with the page: .scratch/backendbs/contract.txt. Changes from upstream, all toward doing less:
@@ -31,11 +32,22 @@ const { createView } = require('./blindview');
 const { createDrivers } = require('./blinddrivers');
 
 const LIGHT = 'de.bmw.body.Light';
+const LATERAL = 'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance';
+const LANE_WARNING_MS = 2000;   // subscription only: silence is not a fresh report
 const SESSION = 'de.bmw.infotainment.personalization.SessionManager';
 const TICK_MS = 200;              // the lease, the asks, the holds; a signal or R acts at once
 const PLACE = { box: { x: 0, y: 0, w: cfg.map.w, h: cfg.map.h } };       // the whole map
 const RELEASE = ['off', 'gear', 'hazard', 'reverse', 'stop', 'quiet'];
 const SIDES = ['left', 'right'];
+
+// Signal and warning codes: Redline hud-signals.js blindOf() (#331, idrive7-apps 568ac70042cf7b05a0362bf5136426ac236cb0cc).
+function laneLevel(v, side) {
+    if (v === 0) return 'inactive';   // no warning reported, not a clear lane
+    if (v === 1 || v === 'WARNING_' + side) return 'warning';
+    if (v === 2 || v === 3 || v === 'ACUTE_WARNING_' + side) return 'acute';
+    return 'unknown';
+}
+const noLaneWarning = () => ({ left: 'unknown', right: 'unknown' });
 
 /** bg = { app, log, settings, signals, spec, dataDir, onPanic }; opts (tests): { net, bootFile } */
 function start(bg, opts) {
@@ -75,6 +87,53 @@ function start(bg, opts) {
     const tell = guard('changed', () => { queued = false; fns.slice().forEach((fn) => guard('onChange', fn)()); });
     function changed() { if (!queued && fns.length) { queued = true; setTimeout(tell, 0); } }
 
+    let laneWarning = noLaneWarning(), laneAt = null, laneTimer = null, laneWatch = null;
+    let alertSide = null, reports = 0, matches = 0;
+    function updateLaneAlert(stage) {
+        const level = laneWarning[turn];
+        const side = !over && !blocked() && get('demo') !== 'on' && !now0.test && stage === 'D' && laneFresh() &&
+            (level === 'warning' || level === 'acute') ? turn : null;
+        if (side === alertSide) return;
+        alertSide = side;
+        if (side) matches++;
+        changed();
+    }
+    function setLaneWarning(next) {
+        if (next.left !== laneWarning.left || next.right !== laneWarning.right) { laneWarning = next; changed(); }
+    }
+    function resetLaneWarning() {
+        clearTimeout(laneTimer);
+        laneTimer = laneAt = null;
+        setLaneWarning(noLaneWarning());
+        updateLaneAlert();
+    }
+    const watchLaneWarning = guard('lane warning watch', () => {
+        signals.watch(LATERAL, '1', { lateralCollisionAvoidanceQualifiers: guard('lane warning', (v) => {
+            if (over) return;
+            const w = v && typeof v === 'object' && !Array.isArray(v) ? v.statusLaneChangeWarning : null;
+            if (!w || typeof w !== 'object' || Array.isArray(w)) { resetLaneWarning(); return; }
+            clearTimeout(laneTimer);
+            if (!laneFresh()) updateLaneAlert();
+            laneAt = process.hrtime();
+            const next = { left: laneLevel(w.statusLaneChangeWarningLeft, 'LEFT'), right: laneLevel(w.statusLaneChangeWarningRight, 'RIGHT') };
+            SIDES.forEach((side) => { if (next[side] !== 'unknown') { reports++; changed(); } });
+            setLaneWarning(next);
+            updateLaneAlert(drive.get().stage);
+            laneTimer = setTimeout(resetLaneWarning, LANE_WARNING_MS);
+            if (laneTimer.unref) laneTimer.unref();
+        }) }, log).then(guard('lane warning watch result', (s) => {
+            if (over || s.error) {
+                if (s.shutdown) s.shutdown();
+                if (s.error && !over) { resetLaneWarning(); log.warn('blind spot: lane warning: ' + s.error); }
+            } else laneWatch = s;
+        }), (e) => { if (!over) { resetLaneWarning(); log.warn('blind spot: lane warning: ' + e); } });
+    });
+    function laneFresh() {
+        if (!laneAt) return false;
+        const age = process.hrtime(laneAt);
+        return age[0] * 1000 + age[1] / 1e6 < LANE_WARNING_MS;
+    }
+
     /* ---------- what to show ---------- */
     const tick = guard('tick', () => {
         if (!awake || over) return;
@@ -86,6 +145,7 @@ function start(bg, opts) {
             decide.step(Object.assign({}, at, { active: false }), t);       // a hold from before is not taken up again
             now0 = { side: null, why: block, test: false };
         } else now0 = decide.step(at, t);
+        updateLaneAlert(d.stage);
         const release = RELEASE.indexOf(now0.why) >= 0;
         const driving = d.stage === 'D';
         // without the video program there is nothing to show: the camera unit is left alone
@@ -118,6 +178,7 @@ function start(bg, opts) {
         every(tick, TICK_MS);
         profiles();
         every(guard('status', () => log.info('blind spot: status ' + JSON.stringify(status()))), cfg.statusLogMs);
+        watchLaneWarning();
         tick(); changed();
     }
     /** The driver profile: each has its own switch, the one in the menu is that of who is signed in. */
@@ -150,6 +211,8 @@ function start(bg, opts) {
         const back = cam ? cam.release().catch(() => {}) : Promise.resolve();
         if (link) link.close();
         over = true;
+        resetLaneWarning();
+        if (laneWatch && laneWatch.shutdown) laneWatch.shutdown();
         timers.forEach((t) => clearInterval(t));
         now0 = { side: null, why: 'off', test: false };
         log.info('blind spot: stopped');
@@ -173,8 +236,10 @@ function start(bg, opts) {
     function model() {
         wake();
         const d = drive ? drive.get() : {};
+        const fresh = laneFresh();
         return { act: acts, now: now0, turn, turnSeen: turnAt > 0, speed: d.speed, stage: d.stage, active: active(), cam: cam ? cam.status() : { phase: 'idle' },
-            program: !!link && link.up(), state: link ? link.state() : null, view: view.get(), mirror: get('mirror') === true, own: own(), cfg, awake, blocked: blocked() };
+            program: !!link && link.up(), state: link ? link.state() : null, view: view.get(), mirror: get('mirror') === true, own: own(), cfg, awake, blocked: blocked(), laneWarning: fresh ? Object.assign({}, laneWarning) : noLaneWarning(),
+            laneAlert: { side: fresh ? alertSide : null, reports, matches } };
     }
 
     settings.onChange(guard('settings', (k) => {

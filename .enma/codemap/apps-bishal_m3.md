@@ -7,12 +7,10 @@ file: "apps/bishal_m3/blindspot.js"
 symbol: "start"
 ordinal: 0
 kind: "how"
-text: "Blind Spot controller, started from main.js background() as ctx.background.side. Asleep (no car/camera watch, socket or tick) until settings.active === true, model() is called, act.test(), or the blind-camera.json memo holds a leftover client/view. Exception: with drivers === 'own', profiles() watches SessionManager (+1 s guest timer) even while asleep, so a signed-in profile whose switch is on sets active and wakes it. tick() every 200 ms: blinddecide -> blindcamera.tick -> blindlink.tick; a gear change (incl. 255 -> stage undefined), or a speed report other than 0 while a test runs, ticks at once. A why in RELEASE gives the camera back at once; blindcamera giveBack sends the restore even before the asked view is reported, unless the state is taken or differs from `before`. Contract: .scratch/backendbs/contract.txt."
-evidence: "`const release = RELEASE.indexOf(now0.why) >= 0;`"
-hash: "span:60ce226c6fb8daaa"
-quote: "quote:024603892af99a40"
-written: "2026-12-21"
-commit: "f9b275e"
+text: "The lazy wake starts an optional, subscription-only LateralCollisionAvoidance watch. model().laneWarning expires after 2 s; laneAlert counts valid BMW side fields and transitions into a continuous eligible signal/warning overlap. It uses live gear and direction, no camera enablement/video gate, and neither drives camera decisions nor plays audio. The original camera path still ticks every 200 ms, with immediate gear/turn handling."
+hash: "span:ac9dfc7262b0d8a2"
+written: "2026-12-22"
+commit: "3f0f315"
 by: "coder"
 ---
 

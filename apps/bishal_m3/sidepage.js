@@ -53,11 +53,25 @@ function status(cv, t, m) {
         ['Cluster', fault && ['renderer', 'refused', 'held'].indexOf(fault) >= 0 ? FAULT[fault] : map, st.map === 'blocked' || !!fault],
     ];
     rows.forEach(([label, value, warn], i) => {
-        const y = 150 + i * 64;
+        const y = 137 + i * 42;
         cv.text(label, 560, y, 21, t.dim);
         cv.text(value, 992, y, 22, warn ? t.warn : t.text, { align: 'right', font: 'bold' });
-        if (i < rows.length - 1) cv.fillRect(560, y + 22, 432, 1, t.track || '#243246');
+        cv.fillRect(560, y + 17, 432, 1, t.track || '#243246');
     });
+    const alert = m.laneAlert || {};
+    cv.text('LANE CHANGE WARNING', 560, 396, 18, t.dim, { font: 'bold' });
+    ['left', 'right'].forEach((side, i) => {
+        const state = m.laneWarning && m.laneWarning[side], x = 560 + i * 228;
+        const value = state === 'acute' ? 'Acute' : state === 'warning' ? 'Warning' : state === 'inactive' ? 'Inactive' : 'Unavailable';
+        const colour = state === 'acute' ? t.crit : state === 'warning' ? t.warn : state === 'inactive' ? t.text : t.dim;
+        const match = alert.side === side && (state === 'warning' || state === 'acute');
+        if (match) cv.strokeRoundRect(x - 6, 408, 216, 42, 6, 3, colour);
+        cv.text(i ? 'Right' : 'Left', x, 436, 19, match ? colour : t.dim, match ? { font: 'bold' } : {});
+        cv.text(value, x + 204, 436, 20, colour, { align: 'right', font: 'bold' });
+    });
+    cv.text('Session', 560, 484, 18, t.dim);
+    cv.text('Valid reports  ' + (G.isNum(alert.reports) ? alert.reports : '--'), 650, 484, 18, t.text);
+    cv.text('Matches  ' + (G.isNum(alert.matches) ? alert.matches : '--'), 992, 484, 18, t.text, { align: 'right' });
 }
 
 function draw(cv, t, controller, render) {
