@@ -120,18 +120,25 @@ async function proxy(iface, instance) {
 }
 
 /** Call a method on a proxy from proxy(); params = the method's argument struct. */
-function call(p, method, params, timeoutMs) {
-    return nativeTick(() => p.callMethod(method, params || {}, timeoutMs || 5000), true);
+function call(p, method, params, timeoutMs, canSend) {
+    return nativeTick(() => {
+        if (canSend && !canSend()) return undefined;
+        return p.callMethod(method, params || {}, timeoutMs || 5000);
+    }, true);
 }
 
 /**
  * Write a field that has a setter (e.g. ConditionBasedServicesLegacy.cBSReset) on a proxy from
  * proxy() or watch().proxy, as BMW's SDK does (_someIpProxy.setValue). value = the field's struct;
  * resolves when the provider took it. Needs "w" in the field's app.json flags, or the installer
- * leaves the setter out of the app's interface config.
+ * leaves the setter out of the app's interface config. Optional canSend is checked at dispatch;
+ * false skips the native setter and resolves without a value.
  */
-function set(p, field, value, timeoutMs) {
-    return nativeTick(() => p.setValue(field, value, timeoutMs || 5000));
+function set(p, field, value, timeoutMs, canSend) {
+    return nativeTick(() => {
+        if (canSend && !canSend()) return undefined;
+        return p.setValue(field, value, timeoutMs || 5000);
+    });
 }
 
 /** Subscribe to a broadcast/event or field on a proxy from proxy(). */

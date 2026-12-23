@@ -21,11 +21,13 @@ const intro = require('./cluster-intro');
 const widget = require('./cluster_widget');
 const seatlights = require('./seatlights');
 const sidepage = require('./sidepage');
+const ambientFade = require('./ambientfade');
+const clock = () => { const t = process.hrtime(); return t[0] * 1000 + t[1] / 1e6; };
 
 const W = 1600, H = 520;
 const INK = { white: '#f3f6fc', muted: '#94a4bb', quiet: '#62738b', blue: '#389cff', red: '#eb405c', corn: '#e8c547', panel: '#101b2b', stripe: ['#6fc3ff', '#1f5cb0', '#eb405c'] };
 const KMH_TO_MPH = 0.621371192237334, L_PER_GAL = 3.785411784;
-const PAGES = ['Home', 'Fuel & Ethanol', 'Blind Spot'];
+const PAGES = ['Home', 'Fuel & Ethanol', 'Blind Spot', 'Flex Test'];
 
 // DME (0x12) candidates, first that answers wins. 550D is MG1's PROZENT_ALK_KRST: only a flex-fuel flash fills it.
 const ETHANOL = [
@@ -49,7 +51,9 @@ mgu.run({
         const seat = seatlights.start(bg);
         let blind = null;
         try { blind = require('./blindspot').start(bg); } catch (e) { bg.log.warn('Blind Spot unavailable: ' + e); }
-        return { seat, blind };
+        let ambient = null;
+        try { ambient = require('./ambient').start(bg); } catch (e) { bg.log.warn('Ambient MPH unavailable: ' + e); }
+        return { seat, blind, ambient };
     },
 
     async start(ctx) {
@@ -95,34 +99,106 @@ mgu.run({
             if (o >= 0 && o < 16777215) x.odoKm = o;
         } }, log, { pollMs: 10000 }).then((s) => log.info('signal KombiIF' + (s.error ? ' error: ' + s.error : ' subscribed')));
 
-        let page = 0;
+        const ambient = ctx.background && ctx.background.ambient;
+        let page = 0, ambientOpen = false, preview = null, simulation = null;
+        let template = ambientFade.templates[0], direction, directionUntil = 0;
+        function resetFade() {
+            directionUntil = 0;
+            preview.reset();
+        }
+        function leavePreview() {
+            directionUntil = 0;
+            preview = simulation = null;
+        }
+        function previewBlocked(a) {
+            return stopped || closing || !!(a && (a.enabled || a.handingBack));
+        }
+        function checkPreview(a) {
+            if (!preview) return;
+            if (previewBlocked(a) || (ctx.display && ctx.display.sheet)) leavePreview();
+            else if (simulation !== null && a && a.mph > 0) {
+                simulation = null;
+                resetFade();
+            }
+        }
         const num = (k, d) => (G.isNum(Number(settings.get(k))) ? Number(settings.get(k)) : d);
         const f = (c) => (G.isNum(c) ? c * 9 / 5 + 32 : null);
 
-        /* ---------- DME reads, only while Fuel & Ethanol is shown ---------- */
-        let link = null, rd = null, busy = false, lastE = 0, ethMiss = 0, logged = false, drawnAt = 0;
-        function poll() {
-            // drawnAt: the screen is up (the loop draws only while it is visible)
-            if (page !== 1 || busy || car.data().demo || Date.now() - drawnAt > 3000) return;
-            if (!link) {
+        /* ---------- one diagnostic link for Fuel and Flex Test ---------- */
+        let link = null, rd = null, busy = false, lastE = 0, ethMiss = 0, logged = false;
+        let epoch = 0, stopped = false, closing = false, fuelActive = null;
+        let samples = [], reading = false, note = '', attempted = false;
+        const demoOn = () => settings.get('demo') === 'on' || car.data().demo;
+        const shown = () => !closing && !stopped && ui.isVisible && ui.isVisible('MAIN') && (!ui.hasFocus || ui.hasFocus('MAIN')) && !(ctx.display && ctx.display.sheet);
+        function invalidate() {
+            leavePreview();
+            epoch++;
+            if (busy && link) link.cancel();
+            fuelActive = null;
+            reading = false;
+            note = '';
+        }
+        function visibility(name, on) { if (name === 'MAIN' && !on) invalidate(); }
+        if (ui.onVisible) ui.onVisible(visibility);
+        if (ui.onFocus) ui.onFocus(visibility);
+        if (ctx.onPanic) ctx.onPanic(on => { stopped = on; if (on) invalidate(); });
+        if (ctx.app && ctx.app.on) ctx.app.on('shutdown', () => { closing = true; invalidate(); });
+
+        async function connect(retry) {
+            if (!link || (retry && link.error)) {
                 link = new ReadOnlyDiag(ctx.signals, log);
-                rd = new DidReader(link, { ecu: 0x12 });
-                link.init().catch((e) => log.warn('diag: ' + e));
+                // DidReader may try another candidate after a page change.
+                rd = new DidReader({ physical: (...args) => fuelActive && fuelActive() ? link.physical(...args) : null }, { ecu: 0x12 });
+                try { await link.init(); } catch (e) { link = null; throw e; }
             }
-            if (!link.available) return;
+            return link.available;
+        }
+        async function readFlex(id) {
+            const active = () => id === epoch && page === 3 && shown() && !demoOn();
+            if (busy || !active()) return;
+            busy = reading = attempted = true;
+            samples = []; note = '';
+            try {
+                const available = await connect(true);
+                if (!active()) return;
+                if (!available) { note = 'No diagnostic link. Check ignition and try again.'; return; }
+                link.wake(0x12);
+                const rows = await require('./flexprobe').sample(link, active);
+                if (active()) {
+                    samples = rows;
+                    if (rows.length !== 3) note = 'Last sample incomplete / not live. Try again.';
+                }
+            } catch (e) {
+                if (active()) { note = 'Read failed. Check connection and try again.'; log.warn('Flex Test: ' + e); }
+            } finally {
+                busy = reading = false;
+                if (active()) loop.kick();
+            }
+        }
+        function poll() {
+            const id = epoch;
+            const active = () => page === 1 && id === epoch && shown() && !demoOn();
+            if (busy || !active()) return;
             busy = true;
+            fuelActive = active;
             (async () => {
+                if (!await connect(false) || !active()) return;
                 // ethanol every 5 s, once a minute after 3 misses in a row
                 if (Date.now() - lastE > (ethMiss >= 3 ? 60000 : 5000)) {
                     lastE = Date.now();
                     const e = await rd.value('ethanol', ETHANOL);
+                    if (!active()) return;
                     if (e === null) ethMiss++; else { ethMiss = 0; x.ethanol = e; x.ethanolSrc = DidReader.label(ETHANOL[rd.pick.ethanol]); }
                     if (!logged) { logged = true; log.info('ethanol replies: ' + JSON.stringify(rd.raws)); }
                 }
-                x.iatC = await rd.value('iat', IAT);
-                x.volts = await rd.value('volts', VOLTS);
+                const iat = await rd.value('iat', IAT);
+                if (!active()) return;
+                x.iatC = iat;
+                const volts = await rd.value('volts', VOLTS);
+                if (!active()) return;
+                x.volts = volts;
                 if (link.silent(0x12)) link.wake(0x12);
-            })().catch((e) => log.warn('poll: ' + e)).then(() => { busy = false; });
+            })().catch((e) => log.warn('poll: ' + e)).then(() => { fuelActive = null; busy = false; });
         }
         setInterval(poll, 1000);
 
@@ -150,8 +226,11 @@ mgu.run({
             cv.line(1018, 44, 1338, 520, 1, '#2b3c53');
             cv.line(436, 44, 756, 520, 1, '#1b2c42');
         }
-        function mStripe(cv, x0, y, h) {
-            INK.stripe.forEach((c, i) => cv.quad([[x0 + i * 10 + 8, y], [x0 + i * 10 + 14, y], [x0 + i * 10 + 6, y + h], [x0 + i * 10, y + h]], c));
+        function mStripe(cv, x0, y, h, colors = INK.stripe, w = 6) {
+            colors.forEach((c, i) => {
+                const x = x0 + i * (w + 4);
+                cv.quad([[x + 8, y], [x + w + 8, y], [x + w, y + h], [x, y + h]], c);
+            });
         }
         function drawHome(cv) {
             backdrop(cv);
@@ -174,6 +253,7 @@ mgu.run({
             cv.text(G.isNum(s.eNow) ? 'E' + Math.round(s.eNow) : 'E--', 1552, 380, 84, INK.corn, { align: 'right', font: 'bold' });
             cv.text('target E' + s.target + ' / Fuel & Ethanol page', 1552, 420, 20, INK.quiet, { align: 'right' });
             cv.text('v' + ctx.spec.version, 1552, 498, 18, INK.quiet, { align: 'right' });
+            G.button(cv, ctx.theme(), 760, 442, 300, 60, 'Ambient MPH', () => { ambientOpen = true; return render(); }, { key: 'ambient:open', primary: true });
             G.button(cv, ctx.theme(), 1100, 450, 260, 52, 'Replay intro', () => { intro.replay(); return render(); }, { key: 'intro' });
         }
 
@@ -260,17 +340,167 @@ mgu.run({
             sidepage.draw(cv, t, blind, render);
         }
 
+        function drawAmbient(cv, t) {
+            const a = ambient && ambient.model();
+            checkPreview(a);
+            if (preview) return drawAutomatic(cv, t, a);
+            const on = a && a.enabled;
+            backdrop(cv);
+            mStripe(cv, 48, 76, 34);
+            cv.text('AMBIENT MPH', 96, 107, 38, t.text, { font: 'bold' });
+            cv.text(on ? 'ON / THIS SESSION' : 'OFF', 414, 104, 23, on ? t.accent : t.dim, { font: 'bold' });
+            cv.text((a && G.isNum(a.mph) ? Math.floor(a.mph) : '--') + ' MPH', 800, 106, 33, t.text, { align: 'right', font: 'bold' });
+            cv.text('BMW profile ' + (a && G.isNum(a.profile) ? a.profile : '--'), 828, 106, 27, t.text);
+            G.button(cv, t, 1080, 62, 212, 62, 'Automatic', () => {
+                if (ambientOpen && !preview && (!ui.isVisible || shown()) && !previewBlocked(ambient && ambient.model())) preview = ambientFade.create(template.id);
+                return render();
+            }, { key: 'ambient:automatic', busy: previewBlocked(a) });
+            G.button(cv, t, 1312, 62, 240, 62, 'Back to Home', () => select(0), { key: 'ambient:back' });
+            cv.text('While parked, choose a profile in the BMW ambient lighting menu. Return here and assign it to a speed range.', 48, 164, 24, t.text);
+
+            ['<30 MPH', '30–59 MPH', '60+ MPH'].forEach((label, i) => {
+                const left = 48 + i * 508, active = a && a.band === i, value = a && a.slots[i];
+                cv.fillRect(left, 198, 488, 192, active ? '#203954' : INK.panel);
+                cv.fillRect(left, 194, 488, active ? 5 : 2, active ? t.accent : '#43536a');
+                cv.text(label, left + 24, 239, 28, t.text, { font: 'bold' });
+                if (active) cv.text('CURRENT', left + 464, 237, 21, t.accent, { align: 'right', font: 'bold' });
+                cv.text(G.isNum(value) ? 'Profile ' + value : 'Not assigned', left + 24, 293, 38, G.isNum(value) ? t.text : t.dim);
+                G.button(cv, t, left + 24, 312, 440, 60, 'Assign ' + label, () => {
+                    if (ambientOpen && !preview && ambient.model().canCapture) ambient.capture(i);
+                    return render();
+                }, { key: 'ambient:assign:' + i, busy: !a || !a.canCapture });
+            });
+            const status = a ? a.status : 'Ambient lighting unavailable';
+            cv.text(status, 48, 444, 25 * Math.min(1, 1080 / cv.textWidth(status, 25)), t.text);
+            cv.text('Music sync unavailable', 48, 486, 21, t.dim);
+            cv.text(on ? 'Turn off adaptive lighting to preview Automatic.' : 'Automatic: screen preview only. No assignments needed.', 320, 486, 21, on ? t.warn : t.dim);
+            G.button(cv, t, 1172, 418, 380, 70, on ? 'Turn off' : 'Enable this session', () => {
+                const now = ambient.model();
+                if (ambientOpen && !preview && now.enabled === on && (on || now.canEnable)) ambient.toggle();
+                return render();
+            }, { key: 'ambient:toggle', primary: true, busy: !a || (!on && !a.canEnable) });
+        }
+
+        function drawTemplates(cv, t, session) {
+            ambientFade.templates.forEach((item, i) => {
+                const y = 146 + i * 72;
+                G.chip(cv, t, 48, y, 368, 60, item.name, item === template, () => {
+                    if (preview !== session) return;
+                    checkPreview(ambient && ambient.model());
+                    if (preview && item !== template) {
+                        session.select(item.id);
+                        template = item;
+                    }
+                    return render();
+                }, { key: 'ambient:template:' + item.id, maxSize: 24 });
+                mStripe(cv, 264, y + 16, 28, item.colors, 22);
+            });
+        }
+
+        function drawAutomatic(cv, t, a) {
+            const session = preview, now = clock(), simulated = simulation !== null;
+            const live = a && G.isNum(a.mph) ? a.mph : null;
+            const mph = simulated ? ambientFade.demoMph(now - simulation) : live;
+            const state = session.step(now, mph);
+            // Between speed samples the filter reports steady. Avoid flashing the label.
+            if (state.motion !== 'steady') {
+                direction = state.motion;
+                directionUntil = now + (direction === 'accelerating' || direction === 'slowing' ? 400 : 0);
+            }
+            const motion = now < directionUntil ? direction : state.motion;
+            const bold = { font: 'bold' }, center = { align: 'center', font: 'bold' };
+            cv.fillRect(0, 44, W, H - 44, '#080e18');
+            mStripe(cv, 48, 76, 34);
+            cv.text('AUTOMATIC', 96, 107, 38, t.text, bold);
+            cv.text('Screen preview only', 464, 103, 27, INK.stripe[0], bold);
+            cv.text('Does not control vehicle lights', 770, 102, 23, t.dim);
+            G.button(cv, t, 1216, 62, 336, 62, 'Back to Ambient MPH', () => {
+                if (preview === session) leavePreview();
+                return render();
+            }, { key: 'ambient:return' });
+
+            drawTemplates(cv, t, session);
+            const cx = 1012;
+            cv.text((mph === null ? '--' : Math.floor(mph)) + ' MPH', 626, 218, 58, t.text, center);
+            cv.text(simulated ? 'SIMULATION' : 'LIVE', cx, 166, 23, simulated ? t.warn : INK.stripe[0], center);
+            cv.text(motion === 'waiting' ? 'Waiting for speed' : motion[0].toUpperCase() + motion.slice(1), cx, 218, 37, t.text, center);
+            cv.text(Math.round(state.alpha * 100) + '%', 1398, 218, 58, t.text, center);
+            cv.text('FADE LEVEL', 1398, 166, 20, t.dim, center);
+
+            // Dashboard crease and mirrored door returns. Only the light layers fade.
+            const dash = [[720, 288], [764, 272], [1260, 272], [1304, 288]];
+            const left = [[480, 366], [566, 318], [700, 291]];
+            const strips = [left, dash, left.map(p => [2 * cx - p[0], p[1]])];
+            strips.forEach(path => {
+                cv.polyline(path, 34, '#111e30');
+                cv.polyline(path, 12, '#2b4059');
+                cv.polyline(path, 9, '#060b14');
+            });
+            strips.forEach((path, i) => {
+                const color = template.colors[i];
+                cv.alpha(state.levels[i]);
+                cv.polyline(path, 74, color + '17');
+                cv.polyline(path, 42, color + '38');
+                cv.polyline(path, 22, color + '66');
+                cv.polyline(path, 10, color);
+                cv.polyline(path, 4, G.mix(color, '#ffffff', 0.75));
+            });
+            cv.alpha(1);
+            cv.text(template.name, cx, 350, 36, t.text, center);
+            cv.text(template.pattern, cx, 386, 25, INK.muted, center);
+            const moving = live > 0;
+            cv.text(simulated ? 'Simulated speed. Live resumes on motion.' : moving ? 'Stop to simulate a drive.' : 'Simulate acceleration, cruising and braking.', 854, 469, 23, t.dim);
+            G.button(cv, t, 480, 428, 336, 66, simulated ? 'Return to live' : 'Simulate drive', () => {
+                if (preview !== session) return;
+                const current = ambient && ambient.model();
+                checkPreview(current);
+                if (preview && simulated === (simulation !== null) && (simulated || !current || !(current.mph > 0))) {
+                    simulation = simulated ? null : clock();
+                    resetFade();
+                }
+                return render();
+            }, { key: 'ambient:simulate', primary: true, busy: moving });
+        }
+
+        function drawFlex(cv, t) {
+            const id = epoch, demo = demoOn(), blocked = stopped || closing || demo;
+            const rows = blocked ? [] : samples;
+            G.panel(cv, t, 24, G.TOP, 1552, 468, 'DME ethanol / read only');
+            const message = stopped || closing ? 'Diagnostics stopped' : demo ? 'Demo active. Turn off demo data to read the car.' :
+                reading ? 'Reading DME...' : busy ? 'Waiting for diagnostics' : note || (rows.length ? 'Last sample / not live' : 'No sample yet');
+            cv.text(message, 1550, 83, 23, blocked || note ? t.warn : t.text, { align: 'right', font: 'bold' });
+            const columns = [52, 300, 550, 930, 1390];
+            ['Channel', 'Ethanol', 'Status', 'Raw reply / hex', 'Age'].forEach((s, i) => cv.text(s, columns[i], 142, 20, t.dim));
+            ['550D', 'OBD 52', 'F452'].forEach((label, i) => {
+                const r = rows[i], y = 206 + 80 * i, value = r && G.isNum(r.value);
+                const sec = r && Math.max(0, Math.floor((Date.now() - r.at) / 1000));
+                const age = !r ? '--' : sec < 60 ? sec + ' s' : sec < 3600 ? Math.floor(sec / 60) + ' min' : Math.floor(sec / 3600) + ' h';
+                cv.line(52, y - 46, 1548, y - 46, 1, '#ffffff22');
+                cv.text(r ? r.label : label, columns[0], y, 27, t.text, { font: 'bold' });
+                cv.text(value ? r.value.toFixed(1) + '%' : '--', columns[1], y, 36, value ? t.accent : t.dim, { font: 'bold' });
+                cv.text(r ? r.status : '--', columns[2], y, 23, r && !value ? t.warn : t.text);
+                const raw = r && r.raw || '--';
+                cv.text(raw, columns[3], y, 23 * Math.min(1, 430 / cv.textWidth(raw, 23)), t.text);
+                cv.text(age, columns[4], y, 23, t.dim);
+            });
+            cv.text('Compare with the BM3 dashboard. A reply does not verify the sensor.', 52, 462, 22, t.dim);
+            G.button(cv, t, 1240, 418, 308, 66, attempted ? 'Read again' : 'Read', () => readFlex(id),
+                { key: 'flex:read', primary: true, busy: busy || blocked });
+        }
+
         async function render() {
-            drawnAt = Date.now();
+            if ((reading || (fuelActive && busy)) && (demoOn() || (ctx.display && ctx.display.sheet))) invalidate();
             const t = ctx.theme();
             const cv = ctx.canvas(W, H).clear(t.bg || '#080e18');
-            try { [drawHome, drawFuel, drawSide][page](cv, t); } catch (e) { log.warn('draw: ' + (e && e.stack || e)); }
-            G.frame(cv, t, PAGES, page, [page !== 2 && car.data().demo && { text: 'DEMO' }]);
+            try { [ambientOpen ? drawAmbient : drawHome, drawFuel, drawSide, drawFlex][page](cv, t); } catch (e) { log.warn('draw: ' + (e && e.stack || e)); }
+            G.frame(cv, t, PAGES, page, [!ambientOpen && page !== 2 && car.data().demo && { text: 'DEMO' }]);
             await ui.image('MAIN_GFX', cv);
         }
 
         function select(i) {
-            if (i >= 0 && i < PAGES.length) page = i;
+            leavePreview();
+            ambientOpen = false;
+            if (i >= 0 && i < PAGES.length && i !== page) { invalidate(); page = i; }
             if (page === 2 && blind) blind.wake();
             return render();
         }
@@ -279,6 +509,10 @@ mgu.run({
         ctx.onTab(select);
         settings.onChange(() => render());
         const loop = ctx.loop('MAIN', 6, render);
+        if (ambient) ambient.onChange(() => {
+            if (preview) checkPreview(ambient.model());
+            if (ambientOpen) loop.kick();
+        });
         if (blind) blind.onChange(() => { if (page === 2) loop.kick(); });
         render().then(() => log.info('first frame done')).catch((e) => log.warn('first render: ' + e));
 

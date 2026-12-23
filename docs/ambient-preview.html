@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G80 M3 | Automatic cabin lighting</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#06080c;color:#f4f7fc;font:15px Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1440px,94%,max(920px,148vh));min-height:100vh;min-height:100svh;margin:auto;display:grid;grid-template-columns:100%;align-content:center;padding:clamp(10px,1.65vh,24px) 0;gap:clamp(10px,1.5vh,18px)}
+header,section,.row,.brand{display:flex;align-items:center;justify-content:space-between;gap:18px}
+small,.speed label,.tag{display:block;font-size:11px;line-height:13px;letter-spacing:.15em;text-transform:uppercase;color:#aab9cc;font-weight:600}
+h1{margin:4px 0 0;font-size:clamp(21px,2.4vw,36px);line-height:1.1;font-weight:500;letter-spacing:-.035em}
+.mark{flex:none;width:11px;height:38px;background:#4dc3ff;box-shadow:13px 0 #2253cd,26px 0 #e73648;transform:skew(-24deg);margin:0 20px 0 10px}
+.tag{color:#8cdfff;border:1px solid #284456;padding:9px 12px;border-radius:3px}
+.tag:before{content:'●';margin-right:8px}
+figure{margin:0;position:relative;background:#060a10;border:1px solid #26313f;border-radius:10px;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,200px));justify-content:center;text-align:center;padding:12px 0 2px;background:radial-gradient(ellipse at 50% 0,#142234,transparent 75%)}
+.stats div+div{border-left:1px solid #303947}
+output{display:block;font-size:clamp(20px,2vw,27px);line-height:30px;margin-top:2px}
+#motion{font-size:clamp(16px,1.55vw,23px);text-transform:capitalize}
+#alpha{color:#6ce1ff}
+svg{width:100%;height:auto;display:block}
+.left{--paint:var(--left);--level:var(--left-level,0)}
+.dash{--paint:var(--dash);--level:var(--dash-level,0)}
+.right{--paint:var(--right);--level:var(--right-level,0)}
+#neon stop,.sample stop{stop-color:var(--paint)}
+#power stop{stop-color:white;stop-opacity:var(--level)}
+#reflections g{fill:var(--paint);opacity:var(--level)}
+#templates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.choice{position:relative;cursor:pointer;touch-action:manipulation}
+.choice input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.card{display:block;height:100%;padding:5px 15px 11px;background:linear-gradient(#131b27,#0e141d);border:1px solid #2d394b;border-radius:8px}
+.sample{height:30px;margin-bottom:2px;overflow:visible}
+.card strong{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:17px;line-height:20px;letter-spacing:-.02em}
+.card strong:after{content:'';flex:none;width:14px;height:14px;border-radius:50%;border:1px solid #607088}
+.pattern{display:block;margin-top:2px;color:#adbbcd;font-size:13px;line-height:16px}
+.choice:hover .card,button:hover{border-color:#819bb6}
+.choice input:checked+.card{border-color:#bbebff;box-shadow:inset 0 0 0 1px #8ad8ff;background:linear-gradient(#1e3246,#162333)}
+.choice input:checked+.card strong:after{background:#c0eeff;border-color:#c0eeff;box-shadow:inset 0 0 0 3px #162333}
+.choice input:checked+.card .pattern{color:#cceaff}
+@media(prefers-reduced-motion:no-preference){#neon stop{transition:stop-color .25s}#reflections g{transition:fill .25s}.card{transition:border-color .15s}}
+section{padding:12px 18px;background:#10151e;border:1px solid #242d3b;border-radius:9px;gap:3vw}
+.speed{flex:1;min-width:0}.row{gap:10px}
+button{background:#1b2431;color:inherit;border:1px solid #354154;border-radius:5px;font:600 15px Arial;padding:0 20px;height:48px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;white-space:nowrap}
+button.active,button:active{background:#234a68;border-color:#8de4ff}
+#drive{min-width:154px;background:#10324a;color:#9fe6ff;border-color:#285979}
+#drive[aria-pressed=false]{background:#1178cf;color:white}
+button:focus-visible,#speed:focus-visible,.choice input:focus-visible+.card{outline:2px solid #7ce5ff;outline-offset:3px}
+#speed{display:block;width:100%;accent-color:#5cdcff;margin:6px 0 0;height:24px;cursor:pointer}
+footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
+#error{position:absolute;inset:0;background:#10151e;padding:10%;text-align:center}
+@media(max-width:860px){
+  header,.brand{gap:10px}.tag{font-size:9px;padding:7px}.mark{width:7px;height:27px;box-shadow:9px 0 #2253cd,18px 0 #e73648;margin-right:16px}
+  #templates{gap:8px}.card{padding:5px 9px 10px}.card strong{font-size:15px}
+  section{flex-wrap:wrap;padding:14px;gap:14px}.speed{flex-basis:100%;order:-1}button{padding:0 13px}
+}
+@media(max-width:700px){
+  #templates{grid-template-columns:repeat(6,minmax(0,1fr))}.choice{grid-column:span 2}.choice:nth-child(n+4){grid-column:span 3}
+  .stats{grid-template-columns: .8fr 1fr 1.2fr}.stats output{line-height:24px}
+  small,.speed label{font-size:10px}footer span{display:block}
+}
+@media(max-width:540px){
+  h1{font-size:18px}.tag:before{display:none}#motion{font-size:14px}
+  .sample{height:25px}.card{padding:4px 8px 9px}.card strong:after{width:12px;height:12px}
+  .pattern{font-size:12px}.row{gap:8px}section{display:grid;grid-template-columns:100%;gap:9px;padding:11px}
+  .pedals button{flex:1}button{height:44px}
+}
+@media(max-width:340px){
+  .tag{letter-spacing:.06em;padding:5px}.brand{gap:6px}#templates{grid-template-columns:1fr 1fr}
+  .choice,.choice:nth-child(n+4){grid-column:span 1}.choice:last-child{grid-column:span 2}
+  .pedals button{padding:0 4px;font-size:13px}.stats small{letter-spacing:.06em}
+}
+</style>
+<main>
+<header><div class="brand"><i class="mark"></i><div><small>G80 M3 &nbsp; / &nbsp; Interior</small><h1>Automatic cabin lighting</h1></div></div><span class="tag">Simulation</span></header>
+<figure>
+<figcaption class="stats"><div><small>MPH</small><output id="mph" aria-live="off">0</output></div><div><small>Opacity</small><output id="alpha" aria-live="off">0%</output></div><div><small>Motion</small><output id="motion" aria-live="polite">Waiting</output></div></figcaption>
+<svg id="cockpit" viewBox="0 120 1400 490" role="img" aria-label="Night view of the cockpit with ambient lighting on the doors and dashboard" xmlns:xlink="http://www.w3.org/1999/xlink">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#060a10"/><stop offset="1" stop-color="#233951"/></linearGradient>
+<linearGradient id="hide" x2="0" y2="1"><stop stop-color="#384350"/><stop offset=".22" stop-color="#1b222c"/><stop offset="1" stop-color="#07090e"/></linearGradient>
+<linearGradient id="metal" x2=".9" y2=".4"><stop stop-color="#41505f"/><stop offset=".28" stop-color="#b0beca"/><stop offset=".55" stop-color="#333e4d"/><stop offset="1" stop-color="#768292"/></linearGradient>
+<linearGradient id="roof" x2="0" y2="1"><stop stop-color="#060a10"/><stop offset="1" stop-color="#060a10" stop-opacity="0"/></linearGradient>
+<!-- Crossfade the zones at the door joints. Mask the whole stack once, including the bright core and bloom. -->
+<linearGradient id="neon" gradientUnits="userSpaceOnUse" x2="1400">
+<stop class="left" offset=".1"/><stop class="dash" offset=".18"/><stop class="dash" offset=".82"/><stop class="right" offset=".9"/>
+</linearGradient>
+<linearGradient id="power" gradientUnits="userSpaceOnUse" x2="1400">
+<stop class="left" offset=".1"/><stop class="dash" offset=".18"/><stop class="dash" offset=".82"/><stop class="right" offset=".9"/>
+</linearGradient>
+<mask id="intensity" maskUnits="userSpaceOnUse" x="0" y="200" width="1400" height="410"><rect y="200" width="1400" height="410" fill="url(#power)"/></mask>
+<pattern id="carbon" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(36)"><rect width="8" height="8" fill="#10141b"/><path stroke="#202732" stroke-width="3" d="M2 0v4m4 0v4"/></pattern>
+<pattern id="fins" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#030509"/><path stroke="#35404c" d="M0 1h6"/></pattern>
+<filter id="bloom" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="22"/></filter><filter id="soft" x="-30%" y="-150%" width="160%" height="400%"><feGaussianBlur stdDeviation="5"/></filter>
+<path id="mini" fill="none" stroke-linecap="round" d="M3 23L24 12Q29 9 38 10L90 13Q100 14 110 13L162 10Q171 9 176 12L197 23"/>
+<path id="strip" d="M-10 500L156 342Q176 324 224 326L488 339Q716 353 924 335L1176 326Q1224 324 1244 342L1410 500" fill="none" stroke-linejoin="round"/>
+<g id="door">
+<path fill="#080c12" d="M0 120H101L240 260H143Z"/><path fill="url(#hide)" d="M0 120H32L187 244L135 238Z"/>
+<path fill="#101720" stroke="#516275" d="M0 200Q77 165 98 222L126 254H0Z"/><path fill="#25364a" d="M0 207Q80 174 84 233L0 239Z"/>
+<path fill="url(#hide)" d="M0 255L165 272L211 332L114 610H0Z"/><path fill="url(#carbon)" d="M0 375L161 311L149 347L0 493Z"/>
+<path fill="#030609" stroke="#445160" d="M0 525L126 392L107 451L0 587Z"/><path fill="url(#metal)" d="M13 526L113 419L98 450L38 517Z"/>
+<path fill="url(#fins)" stroke="#67717d" stroke-width="3" d="M172 351L262 356L238 403L179 393Z"/>
+</g>
+<g id="spoke"><path fill="#111721" stroke="#404a58" d="M-130 -22L-48 -17L-45 43L-125 17Z"/><path fill="url(#metal)" d="M-128 7L-54 24L-47 39L-126 15Z"/><path fill="#b02132" d="M-94 -38L-76 -34L-78 -17H-98Z"/><path stroke="#a3b1be" stroke-width="3" d="M-110 -8h13m8 1h14m-12 10h10"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 120H1400V300H0Z"/>
+<path fill="#0c131e" d="M0 183L251 206L355 177L546 209L689 196L783 212L1009 165L1184 199L1400 160V273H0Z"/>
+<path stroke="#ffd597" stroke-width="3" stroke-dasharray="2 27 4 63 3 13" opacity=".62" d="M0 219Q700 201 1400 218"/>
+<path fill="url(#hide)" d="M0 268Q700 158 1400 268V610H0Z"/>
+<path fill="#07090d" d="M0 395Q700 470 1400 395V610H0Z"/>
+<path fill="url(#hide)" stroke="#384352" d="M160 301Q700 248 1240 301L1181 432L799 465H552L200 420Z"/>
+<path fill="url(#carbon)" d="M160 298Q700 260 1240 298L1204 324Q700 355 196 324Z"/>
+<path fill="url(#fins)" stroke="url(#metal)" stroke-width="4" d="M540 365H820L789 409H572Z M1121 353L1230 347L1217 393L1142 402Z"/>
+<path fill="#191f28" stroke="#58626e" d="M657 366H704L696 408H665Z"/><path fill="none" stroke="#eb4751" stroke-width="2" d="M680 378l-9 16h18Z"/>
+<use xlink:href="#door"/><use xlink:href="#door" transform="translate(1400) scale(-1 1)"/>
+<rect y="120" width="1400" height="66" fill="url(#roof)"/>
+<use xlink:href="#strip" stroke="#020409" stroke-width="12"/><use xlink:href="#strip" stroke="#394555" stroke-width="2"/>
+<g id="light">
+<g mask="url(#intensity)" stroke="url(#neon)">
+<use xlink:href="#strip" stroke-width="56" opacity=".74" filter="url(#bloom)"/>
+<use xlink:href="#strip" stroke-width="16" opacity=".86" filter="url(#soft)"/>
+<use xlink:href="#strip" stroke-width="7"/><use xlink:href="#strip" stroke="#f5fdff" stroke-width="1.8" opacity=".85"/>
+</g>
+<g id="reflections" filter="url(#bloom)">
+<g class="left"><path opacity=".5" d="M178 423L419 484L464 557L242 567Z"/><path opacity=".3" d="M0 505L150 365L116 454L0 566Z"/></g>
+<g class="dash"><path opacity=".4" d="M365 454H570L500 565L425 558Z M809 460H1035L945 558L855 565Z"/><path opacity=".24" d="M540 420H843L754 457H602Z"/></g>
+<g class="right"><path opacity=".5" d="M1222 423L981 484L936 557L1158 567Z"/><path opacity=".3" d="M1400 505L1250 365L1284 454L1400 566Z"/></g>
+</g>
+</g>
+<!-- Curved display -->
+<path fill="#030509" stroke="#56606d" stroke-width="3" d="M240 205Q519 166 849 205L842 304Q560 334 248 306Z"/>
+<path fill="#101926" d="M563 201L833 214L827 294L563 305Z"/>
+<g stroke="#273950" stroke-width="4" fill="none"><path d="M573 233L744 245L775 298M642 296L626 244L664 207M680 300L744 216M780 218L813 294M574 277L824 251"/><path stroke="#5196dc" d="M582 300L677 260L707 265L748 221L820 232"/></g>
+<path fill="#fff" d="M683 273l12-22 6 25-9-7Z"/>
+<path stroke="#f64356" stroke-width="4" fill="none" d="M339 225L288 265L314 294M475 225L526 265L500 294"/>
+<path fill="#fff" d="M368 243h12v2h-12zM434 243h12v2h-12z"/>
+<text id="cluster" x="407" y="235" text-anchor="middle" fill="white" font-size="31">0</text>
+<path fill="url(#hide)" stroke="#495663" stroke-width="4" d="M595 455H770L870 610H495Z"/>
+<path fill="#040608" d="M606 468H759L789 520H574Z"/>
+<path fill="url(#carbon)" stroke="url(#metal)" stroke-width="4" d="M575 534H790L829 610H531Z"/>
+<ellipse cx="719" cy="579" rx="43" ry="25" fill="#10141b" stroke="url(#metal)" stroke-width="7"/><ellipse cx="719" cy="575" rx="32" ry="17" fill="none" stroke="#4a5665"/>
+<rect x="601" y="554" width="46" height="41" rx="8" stroke="#8693a3" fill="#070a10"/>
+<g transform="translate(407 393)">
+<path fill="#07090d" stroke="url(#metal)" stroke-width="7" d="M-45 30L-19 132H19L45 30Z"/>
+<use xlink:href="#spoke"/><use xlink:href="#spoke" transform="scale(-1 1)"/>
+<circle r="132" fill="none" stroke="#040508" stroke-width="40"/><circle r="132" fill="none" stroke="url(#hide)" stroke-width="33"/><circle r="115" fill="none" stroke="#475160" stroke-dasharray="3 4"/>
+<circle r="64" fill="url(#hide)" stroke="#030405" stroke-width="6"/><circle r="25" fill="#030508" stroke="#8495a7" stroke-width="2"/><circle r="18" fill="#ddd"/><path fill="#367abd" d="M0 0V-18A18 18 0 0 0 -18 0ZM0 0V18A18 18 0 0 0 18 0Z"/>
+</g>
+</svg>
+<div id="error" hidden role="alert">Cannot load the lighting templates. Keep this page in docs beside the apps folder and reload.</div>
+</figure>
+<div id="templates" role="radiogroup" aria-label="Lighting template"></div>
+<template id="swatch">
+<label class="choice">
+<input type="radio" name="template">
+<span class="card">
+<svg class="sample" viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true" xmlns:xlink="http://www.w3.org/1999/xlink">
+<linearGradient><stop class="left" offset=".08"/><stop class="dash" offset=".38"/><stop class="dash" offset=".62"/><stop class="right" offset=".92"/></linearGradient>
+<g><use xlink:href="#mini" stroke-width="12" filter="url(#soft)" opacity=".82"/><use xlink:href="#mini" stroke-width="4"/><use xlink:href="#mini" stroke="white" stroke-width="1" opacity=".72"/></g>
+</svg>
+<strong></strong><span class="pattern"></span>
+</span>
+</label>
+</template>
+<section aria-label="Drive controls"><button id="drive" aria-pressed="true">Ⅱ &nbsp; Pause drive</button><div class="speed"><div class="row"><label for="speed">Set speed</label><small>0 – 100 MPH</small></div><input type="range" min="0" max="100" value="0" id="speed"></div><div class="row pedals"><button id="brake">− &nbsp; Brake</button><button id="gas">+ &nbsp; Accelerate</button></div></section>
+<footer>Hold a pedal or drag the slider to take control. <span>Local simulation only. No vehicle connection.</span></footer>
+</main>
+<script src="../apps/bishal_m3/ambientfade.js"></script>
+<script>
+(function () {
+  'use strict';
+  function el(id) { return document.getElementById(id); }
+  var api = window.AmbientFade, cockpit = el('cockpit'), choices = el('templates');
+  if (!api || !api.templates || !api.templates.length) {
+    el('error').hidden = false;
+    choices.style.display = document.querySelector('section').style.display = 'none';
+    document.querySelector('footer').style.display = 'none';
+    return;
+  }
+  var fade = api.create(api.templates[0].id), speed = el('speed'), drive = el('drive');
+  var zones = ['left', 'dash', 'right'];
+  function palette(node, template) {
+    zones.forEach(function (zone, index) {
+      node.style.setProperty('--' + zone, template.colors[index]);
+    });
+  }
+  palette(cockpit, api.templates[0]);
+  api.templates.forEach(function (template, index) {
+    var choice = el('swatch').content.firstElementChild.cloneNode(true);
+    var radio = choice.querySelector('input'), gradient = 'sample-' + index;
+    palette(choice, template);
+    choice.querySelector('linearGradient').id = gradient;
+    choice.querySelector('g').setAttribute('stroke', 'url(#' + gradient + ')');
+    choice.querySelector('strong').textContent = template.name;
+    choice.querySelector('.pattern').textContent = template.pattern;
+    choice.title = template.riseMs / 1000 + ' s fade in / ' + template.fallMs / 1000 + ' s fade out';
+    radio.value = template.id;
+    radio.checked = index === 0;
+    radio.onchange = function () {
+      if (!radio.checked) return;
+      fade.select(template.id);
+      palette(cockpit, template);
+    };
+    choices.appendChild(choice);
+  });
+
+  var automatic = true, mph = 0, elapsed = 0, last = null, pedal = null;
+  var paused = false, clock = 0, cycle = 20000;
+  var direction, directionUntil = 0;
+  function release() {
+    if (pedal) pedal.classList.remove('active');
+    pedal = null;
+  }
+  function mode(auto, pause) {
+    release();
+    if (paused) last = performance.now();
+    paused = !!pause;
+    automatic = auto;
+    drive.setAttribute('aria-pressed', String(auto));
+    drive.textContent = auto ? 'Ⅱ   Pause drive' : '▶   Resume drive';
+  }
+  drive.onclick = function () { mode(!automatic, automatic); };
+  speed.onpointerdown = function () { mode(false); };
+  speed.oninput = function () { mode(false); mph = Number(speed.value); };
+  function clamp(value) { return Math.max(0, Math.min(100, value)); }
+  ['gas', 'brake'].forEach(function (id) {
+    var button = el(id);
+    function press() {
+      mode(false);
+      pedal = button;
+      button.classList.add('active');
+      mph = clamp(mph + (id === 'gas' ? 1 : -1));
+    }
+    function stop() { if (pedal === button) release(); }
+    button.onpointerdown = function (event) {
+      if (event.button !== 0) return;
+      button.setPointerCapture(event.pointerId);
+      press();
+    };
+    button.onpointerup = button.onpointercancel = button.onlostpointercapture = button.onblur = stop;
+    button.onkeydown = function (event) {
+      if (event.key === ' ' || event.key === 'Enter') {
+        event.preventDefault();
+        if (!event.repeat) press();
+      }
+    };
+    button.onkeyup = stop;
+    button.onclick = function (event) { if (event.detail === 0 && !pedal) press(), stop(); };
+  });
+  window.addEventListener('blur', release);
+  function show(id, value) {
+    if (el(id).textContent !== value) el(id).textContent = value;
+  }
+  function step(dt) {
+    clock += dt;
+    if (automatic) {
+      elapsed += dt;
+      mph = api.demoMph(elapsed);
+    } else if (pedal) {
+      mph = clamp(mph + dt * (pedal.id === 'gas' ? .012 : -.018));
+    }
+    var state = fade.step(clock, mph);
+    if (state.motion !== 'steady') {
+      direction = state.motion;
+      directionUntil = clock + (direction === 'accelerating' || direction === 'slowing' ? 400 : 0);
+    }
+    return state;
+  }
+  function frame(now) {
+    if (paused) return requestAnimationFrame(frame);
+    var dt = last === null ? 0 : Math.max(0, now - last);
+    last = now;
+    // One full drive settles every fade. Skip older cycles after a long suspension.
+    if (dt > cycle) dt = cycle + dt % cycle;
+    while (dt > 100) {
+      step(100);
+      dt -= 100;
+    }
+    var state = step(dt), value = String(Math.round(mph));
+    if (speed.value !== value) speed.value = value;
+    show('mph', value);
+    show('cluster', value);
+    show('alpha', state.alpha > 0 && state.alpha < .005 ? '<1%' : Math.round(100 * state.alpha) + '%');
+    show('motion', clock < directionUntil ? direction : state.motion);
+    zones.forEach(function (zone, index) {
+      cockpit.style.setProperty('--' + zone + '-level', state.levels[index]);
+    });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}());
+</script>
+</html>

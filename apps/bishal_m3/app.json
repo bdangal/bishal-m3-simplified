@@ -10,6 +10,11 @@
   "mguHmi": ["ID7", "ID8"],
   "requires": { "idrive7-renderd": "2.1.15" },
   "signals": {
+    "de.bmw.body.interiorillumination.AmbientLight": {
+      "ambientLightActive": "rs",
+      "currentInteriorLightProfile": "rsw",
+      "_optional": "BMW interior light profiles for Ambient MPH"
+    },
     "de.bmw.body.Light": {
       "StatusFunctionsIndicators": "s",
       "_optional": "the turn signal: without it only the test on the app's page shows the camera"
@@ -82,6 +87,9 @@
     }
   ],
   "settings": [
+    {"key": "ambientLow", "label": "Ambient profile below 30 MPH", "type": "number", "default": 0, "hidden": true},
+    {"key": "ambientMid", "label": "Ambient profile 30-59 MPH", "type": "number", "default": 0, "hidden": true},
+    {"key": "ambientHigh", "label": "Ambient profile 60+ MPH", "type": "number", "default": 0, "hidden": true},
     {"key": "clusterIntro", "label": "Perception intro on the cluster", "type": "bool", "default": true},
     {"key": "clusterIntroLength", "label": "Intro length", "type": "choice", "default": "full",
      "options": [["full", "Full (8 s)"], ["short", "Short (4 s)"]], "when": {"clusterIntro": true}},

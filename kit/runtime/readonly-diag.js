@@ -85,7 +85,7 @@ class ReadOnlyDiag {
     silent(target) { return (this.misses[target] || 0) >= this.silentAfter; }
     wake(target) { if (target === undefined) this.misses = {}; else delete this.misses[target]; }
 
-    /** Drop every request still waiting in the queue: they resolve with undefined (not sent), not null. */
+    /** Drop queued requests and physical retries: they resolve with undefined, not a timeout. */
     cancel() { this.gen++; }
 
     /** Physical request (kit/dids.js calls this): the unit's reply bytes, or null. */
@@ -93,10 +93,11 @@ class ReadOnlyDiag {
         const d = Array.isArray(data) ? data.slice() : data;          // checked = sent: no change after the check
         try { check(target, sid, d, false); } catch (e) { return this.blocked(e); }
         if (this.silent(target)) return Promise.resolve(null);
-        return this.queue(async () => {
+        return this.queue(async (gen) => {
             this.stats.sent++;
             const t0 = Date.now();
-            const uds = await LINKS.get(this).physical(target, sid, d, timeoutMs || 1500, accept);
+            const uds = await LINKS.get(this).physical(target, sid, d, timeoutMs || 1500, accept, { canSend: () => gen === this.gen });
+            if (uds === undefined) return undefined;
             if (uds) { this.stats.ms += Date.now() - t0; this.stats.timed++; }
             if (!uds) {
                 this.stats.missed++;
@@ -160,7 +161,7 @@ class ReadOnlyDiag {
             const wait = Math.max(0, this.next - Date.now());
             if (wait) await sleep(wait);
             if (gen !== this.gen) return undefined;
-            try { return await fn(); } finally { this.next = Math.max(this.next, Date.now() + this.gapMs); }
+            try { return await fn(gen); } finally { this.next = Math.max(this.next, Date.now() + this.gapMs); }
         };
         const p = this.chain.then(run, run);
         this.chain = p.catch(() => {});
