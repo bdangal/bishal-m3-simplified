@@ -4,13 +4,22 @@ const file = require.resolve('../../apps/bishal_m3/ambientfade');
 const browser = { window: {} };
 vm.runInNewContext(fs.readFileSync(file, 'utf8'), browser, { filename: file });
 
+const collections = ['Originals', 'Motorsport', 'After Dark', 'Horizon', 'Elements'];
 const specs = [
-    ['glacier', 'Glacier', 3000, 1800, 'Together', [0, 0, 0]],
-    ['apex', 'M Apex', 1250, 950, 'Dash first', [1, 0, 1]],
-    ['aurora', 'Aurora', 3800, 2400, 'Doors first', [0, 1, 0]],
-    ['ember', 'Ember', 2400, 3100, 'Left sweep', [0, 1, 2]],
-    ['violet', 'Violet Hour', 4600, 2800, 'Right sweep', [2, 1, 0]],
+    ['glacier', 'Glacier', 3000, 1800, 'Together', '#388CFF #57F5FF #388CFF', [0, 0, 0]],
+    ['apex', 'M Apex', 1250, 950, 'Dash first', '#62CCFF #426BFF #FF3245', [0.25, 0, 0.25]],
+    ['aurora', 'Aurora', 3800, 2400, 'Doors first', '#17EB91 #BAFFEB #13E2D0', [0, 0.25, 0]],
+    ['ember', 'Ember', 2400, 3100, 'Left sweep', '#FF3D2E #FF801F #FFCA36', [0, 0.125, 0.25]],
+    ['violet', 'Violet Hour', 4600, 2800, 'Right sweep', '#9466FF #FF45B8 #CF57FF', [0.25, 0.125, 0]],
 ];
+const orders = {
+    Together: [0, 0, 0], 'Dash first': [1, 0, 1], 'Doors first': [0, 1, 0],
+    'Left sweep': [0, 1, 2], 'Right sweep': [2, 1, 0],
+    'Dash left': [1, 0, 2], 'Dash right': [2, 0, 1],
+    'Left cross': [0, 2, 1], 'Right cross': [1, 2, 0],
+    'Left first': [0, 1, 1], 'Right first': [1, 1, 0],
+    'Left last': [1, 0, 0], 'Right last': [0, 0, 1],
+};
 
 function sample(model, time, mph) {
     const state = model.step(time, mph);
@@ -27,39 +36,83 @@ function continuous(before, after, motion) {
     assert.deepStrictEqual(after.levels, before.levels);
 }
 
-function leg(model, start, mph, duration, order, up) {
+function leg(model, start, mph, duration, order, up, halfway) {
     let prev = sample(model, start, mph);
-    assert.strictEqual(prev.motion, up ? 'accelerating' : 'slowing');
-    assert.strictEqual(prev.alpha, up ? 0 : 1);
+    if (halfway) continuous(halfway, prev, 'steady');
+    else {
+        assert.strictEqual(prev.motion, up ? 'accelerating' : 'slowing');
+        assert.strictEqual(prev.alpha, up ? 0 : 1);
+    }
     const first = [];
-    for (let i = 1; i <= 40; i++) {
-        const state = sample(model, start + duration * i / 40, mph);
+    for (let i = 1; i <= 64; i++) {
+        const state = sample(model, start + duration * i / 64, mph);
         assert.strictEqual(state.motion, 'steady');
         assert(up ? state.alpha > prev.alpha : state.alpha < prev.alpha);
         state.levels.forEach((level, j) => {
             assert(up ? level >= prev.levels[j] : level <= prev.levels[j]);
-            if (level !== prev.levels[j] && !first[j]) first[j] = i;
+            if (level !== prev.levels[j] && first[j] === undefined) first[j] = (i - 1) / 64;
         });
-        if (i === 20) assert.strictEqual(state.alpha, 0.5);
+        // After a halfway switch, the midpoint of the remaining fade is at 75% master phase.
+        if (i === 32) assert.strictEqual(state.alpha, halfway ? (up ? 27 : 5) / 32 : 0.5);
         prev = state;
     }
     assert.strictEqual(prev.alpha, up ? 1 : 0);
     for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
         assert.strictEqual(Math.sign(first[i] - first[j]), Math.sign(up ? order[i] - order[j] : order[j] - order[i]));
     }
+    return first;
+}
+
+function checkChange(api, a, b) {
+    const model = api.create(a.id);
+    sample(model, 0, 20);
+    const riseAt = a.riseMs / 2, peak = riseAt + b.riseMs / 2;
+    const lit = sample(model, riseAt, 20);
+    model.select(b.id);
+    leg(model, riseAt, 20, b.riseMs / 2, orders[b.pattern], true, lit);
+
+    const fallAt = peak + b.fallMs / 2;
+    assert.strictEqual(sample(model, peak, 19).motion, 'slowing');
+    const dim = sample(model, fallAt, 19);
+    model.select(a.id);
+    leg(model, fallAt, 19, a.fallMs / 2, orders[a.pattern], false, dim);
+
+    const end = fallAt + a.fallMs / 2;
+    sample(model, end, 20);
+    assert.strictEqual(sample(model, end + riseAt, 20).alpha, 0.5);
+    model.select(b.id);
+    model.reset();
+    leg(model, 0, 20, b.riseMs, orders[b.pattern], true);
 }
 
 function checkTemplates(api) {
-    assert(Array.isArray(api.templates));
-    assert.strictEqual(api.templates.length, specs.length);
-    specs.forEach(([id, name, rise, fall, pattern, order], i) => {
-        const t = api.templates[i];
-        assert.deepStrictEqual([t.id, t.name, t.riseMs, t.fallMs, t.pattern], [id, name, rise, fall, pattern]);
+    const templates = api.templates;
+    assert(Array.isArray(templates) && Object.isFrozen(templates));
+    assert.strictEqual(templates.length, 25);
+    for (const key of [t => t.id, t => t.name.toLowerCase(), t => t.colors.join(), t => [t.riseMs, t.fallMs].join()]) {
+        assert.strictEqual(new Set(templates.map(key)).size, templates.length);
+    }
+    assert.strictEqual(new Set(templates.map(t => t.pattern)).size, Object.keys(orders).length);
+    const sequences = new Set();
+    templates.forEach((t, i) => {
+        const { id, name, riseMs: rise, fallMs: fall, pattern } = t;
+        assert.strictEqual(t.collection, collections[Math.floor(i / 5)]);
+        assert(Object.isFrozen(t) && Object.isFrozen(t.colors));
+        assert(typeof id === 'string' && /^[a-z][a-z0-9]*$/.test(id));
+        assert(name.trim() === name && name.length > 0 && name.length <= 11);
         assert(Array.isArray(t.colors) && t.colors.length === 3);
         for (const color of t.colors) assert(/^#[0-9A-F]{6}$/.test(color));
-        const model = api.create(id);
-        leg(model, 0, 20, rise, order, true);
-        leg(model, rise, 19, fall, order, false);
+        assert(Number.isInteger(rise) && rise >= 1000 && rise <= 4600);
+        assert(Number.isInteger(fall) && fall >= 950 && fall <= 3100);
+        const order = orders[pattern], model = api.create(id);
+        assert(Array.isArray(order), pattern);
+        const starts = leg(model, 0, 20, rise, order, true);
+        const stops = leg(model, rise, 19, fall, order, false);
+        assert.deepStrictEqual(stops, starts.map(delay => Math.max(...starts) - delay));
+        assert.strictEqual(sample(model, rise + fall + 2500, 18).motion, 'accelerating');
+        sequences.add(starts.join());
+        if (i < specs.length) assert.deepStrictEqual([id, name, rise, fall, pattern, t.colors.join(' '), starts], specs[i]);
+        checkChange(api, t, templates[(i + 5) % templates.length]);
 
         model.reset();
         sample(model, 0, 20);
@@ -90,6 +143,7 @@ function checkTemplates(api) {
             if (time >= 16000) assert.strictEqual(state.alpha, 0);
         }
     });
+    assert.strictEqual(sequences.size, templates.length);
 }
 
 function checkSwitches(api) {
@@ -178,4 +232,4 @@ function check(api) {
 
 check(require(file));
 check(browser.window.AmbientFade);
-console.log('Ambient fade OK: CommonJS and classic script');
+console.log('Ambient fade OK: 25 presets, CommonJS and classic script');

@@ -71,6 +71,21 @@ hash: "content:2d0e93f13d57cfb0"
 written: "2026-12-23"
 commit: "6d30717"
 by: "core"
+retired: true
+reason: "replaced by core, 2026-12-23"
+retired_by: "core"
+retired_at: "2026-12-23"
+---
+
+---
+file: "apps/bishal_m3/ambientfade.js"
+kind: "where"
+text: "Automatic templates shared by native and browser are in templates (25, with .collection groups); zone order is left, dashboard, right. Exports create(id), demoMph, templates as CommonJS and window.AmbientFade. step() returns master alpha, motion and three zone levels. Independent of the car's actual profile controller."
+see_also: "apps/bishal_m3/main.js drawAutomatic; docs/ambient-preview.html"
+hash: "content:6513155dbd5059cd"
+written: "2026-12-23"
+commit: "0fca965"
+by: "core"
 ---
 
 ---
@@ -162,6 +177,20 @@ text: "mgu.run wires seat, blind and ambient controllers. Home's ambientOpen sub
 hash: "shape:3d0753c3ee28e2e0"
 written: "2026-12-23"
 commit: "6d30717"
+by: "core"
+retired: true
+reason: "replaced by core, 2026-12-23"
+retired_by: "core"
+retired_at: "2026-12-23"
+---
+
+---
+file: "apps/bishal_m3/main.js"
+kind: "where"
+text: "mgu.run wires seat, blind and ambient controllers. Home's ambientOpen subpage (drawAmbient) opens a screen-only drawAutomatic session. browse() makes a fresh list per collection; drawTemplates uses shared ambientfade colors and timings. MAIN loop drives preview. select clears subpages on tab or next/prev, wakes Blind Spot on page 2. sidepage.js draws blind controller state. Page 3 drawFlex supplies flex:read. readFlex and Fuel poll share connect(), busy and epoch; invalidate drops pending diagnostics and preview on lifecycle changes."
+hash: "shape:6d2720ab823aa12f"
+written: "2026-12-23"
+commit: "0fca965"
 by: "core"
 ---
 

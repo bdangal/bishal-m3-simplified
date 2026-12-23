@@ -9,6 +9,12 @@ for (const f of fs.readdirSync(app)) {
 }
 const kit = require(h.kit + '/mgu'), { Display, HMI7, HMI8 } = require(h.kit + '/display'), themes = require(h.kit + '/themes');
 const fade = require(dir + '/ambientfade'), { templates } = fade;
+const groups = ['Originals', 'Motorsport', 'After Dark', 'Horizon', 'Elements'];
+const rows = i => templates.slice(i * 5, i * 5 + 5);
+const prev = 'collection:prev', next = 'collection:next';
+assert.strictEqual(templates.length, 25);
+assert.strictEqual(new Set(templates.map(item => item.id)).size, 25);
+groups.forEach((name, i) => assert(rows(i).every(item => item.collection === name), name));
 process.env.MGU_RENDERER = 'software'; // no renderer socket
 let impl;
 kit.run = x => { impl = x; };
@@ -19,7 +25,7 @@ require(dir + '/main');
 
 async function check(available) {
     const a = { enabled: false, handingBack: false, mph: null, profile: null, slots: [null, null, null], band: null, status: 'Waiting for BMW', canCapture: false, canEnable: false };
-    let cv, texts, lines, quads, draw, changed, visible, focus, panic, shutdown, fps, writes = 0, kicks = 0;
+    let cv, texts, lines, quads, dots, draw, changed, visible, focus, panic, shutdown, fps, writes = 0, kicks = 0;
     let ms = 0;
     const hrtime = process.hrtime;
     process.hrtime = start => start ? hrtime(start) : [Math.floor(ms / 1000), (ms % 1000) * 1e6];
@@ -46,14 +52,15 @@ async function check(available) {
         settingsRow() {}, onTab(fn) { display.onTab = fn; }, signals: { watch: async () => ({ available: false }), set() { writes++; } },
         canvas(w, height) {
             const next = display.canvas(w, height);
-            texts = []; lines = []; quads = [];
+            texts = []; lines = []; quads = []; dots = [];
             if (cv === next) return cv;
             cv = next;
-            const text = cv.text.bind(cv), line = cv.polyline.bind(cv), alpha = cv.alpha.bind(cv), quad = cv.quad.bind(cv);
+            const text = cv.text.bind(cv), line = cv.polyline.bind(cv), alpha = cv.alpha.bind(cv), quad = cv.quad.bind(cv), circle = cv.circle.bind(cv);
             let opacity = 1;
             cv.alpha = n => { opacity = n; return alpha(n); };
-            cv.polyline = (pts, w, c) => { lines.push({ x: pts[0][0], w, c, opacity }); return line(pts, w, c); };
-            cv.quad = (pts, c) => { quads.push({ x: pts[3][0], y: pts[0][1], c }); return quad(pts, c); };
+            cv.polyline = (pts, w, c) => { lines.push({ x: pts[0][0], pts, w, c, opacity }); return line(pts, w, c); };
+            cv.quad = (pts, c) => { quads.push({ x: pts[3][0], y: pts[0][1], right: pts[1][0], bottom: pts[2][1], c }); return quad(pts, c); };
+            cv.circle = (x, y, r, c) => { dots.push({ x, y, r }); return circle(x, y, r, c); };
             cv.text = (s, x, y, size, color, opts) => {
                 const width = text(s, x, y, size, color, opts);
                 const left = x - (opts && opts.align === 'center' ? width / 2 : opts && opts.align === 'right' ? width : 0);
@@ -83,27 +90,42 @@ async function check(available) {
         knob += delta;
         display._ccu({ frontRotaryEncoderOperation: knob, frontRotaryEncoderPushButton: press ? 1 : 0, frontRotaryEncoderDeflection: 0 });
     }
-    function chooseNext(k) {
-        turn(1);
+    function choose(k, delta = 1) {
+        turn(delta);
         assert.strictEqual(display.focusKey, 'tgt:ambient:' + k);
         turn(0, true); turn(0);
     }
-    function layout() {
-        assert.strictEqual(templates.length, 5);
+    function layout(i) {
+        const items = rows(i), left = target(prev), right = target(next);
+        assert.deepStrictEqual(cv.targets.filter(q => q.key.startsWith('ambient:template:')).map(q => q.key), items.map(item => 'ambient:' + key(item)));
+        for (const s of [groups[i], 'COLLECTION ' + (i + 1) + ' / ' + groups.length]) {
+            const title = texts.find(t => t.s === s);
+            assert(title && title.size >= 20 && title.left >= left.x + left.w + 8 && title.right <= right.x - 8, s);
+            assert(title.y - title.size >= left.y && title.y <= left.y + left.h, s);
+        }
+        for (const t of texts) assert(t.left >= 12 && t.right <= 1588 && t.y - t.size >= 44 && t.y + t.size / 4 <= cv.h, t.s);
         for (const q of cv.targets) {
-            assert(q.h >= 56 && q.x >= 12 && q.y >= 44 && q.x + q.w <= 1588 && q.y + q.h <= cv.h, q.key);
+            assert(q.w >= 64 && q.h >= 56 && q.x >= 12 && q.y >= 44 && q.x + q.w <= 1588 && q.y + q.h <= cv.h, q.key);
             for (const r of cv.targets) assert(q === r || q.x + q.w <= r.x || r.x + r.w <= q.x || q.y + q.h <= r.y || r.y + r.h <= q.y, q.key);
+            if (q === left || q === right) {
+                const arrow = lines.find(l => l.pts.every(([x, y]) => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h));
+                assert(arrow && (arrow.pts[1][0] < arrow.x) === (q === left), q.key);
+                continue;
+            }
             const label = texts.find(t => t.y > q.y && t.y < q.y + q.h && t.x >= q.x && t.x <= q.x + q.w);
             assert(label && label.size >= 20 && label.left >= q.x + 10 && label.right <= q.x + q.w - 10, q.key);
         }
-        for (const item of templates) {
+        for (const item of items) {
             const q = target(key(item)), swatches = quads.filter(p => p.y > q.y && p.y < q.y + q.h);
             assert.deepStrictEqual(swatches.map(p => p.c), item.colors);
-            assert(texts.some(t => t.s === item.name && t.right < swatches[0].x && t.y > q.y && t.y < q.y + q.h));
+            assert(swatches.every(p => p.right <= q.x + q.w - 50 && p.bottom < q.y + q.h));
+            assert(texts.some(t => t.s === item.name && t.right + 10 < swatches[0].x && t.y > q.y && t.y < q.y + q.h));
         }
     }
     function selected(item, state) {
-        assert(has(item.pattern) && texts.filter(t => t.s === item.name).length === 2, item.name);
+        const q = target(key(item));
+        assert(has('ACTIVE / ' + item.collection) && has(item.pattern) && texts.filter(t => t.s === item.name).length === (q ? 2 : 1), item.name);
+        assert(q ? dots.length && dots.every(p => p.y === q.y + q.h / 2 && p.x + p.r <= q.x + q.w) : !dots.length, item.name);
         assert(texts.every(t => t.opacity === 1));
         assert(!target('toggle') && !target('assign:0'));
         for (const w of [74, 42, 22, 10, 4]) {
@@ -122,7 +144,7 @@ async function check(available) {
     assert.strictEqual(fps, 6);
     tap('automatic');
     assert(has('Screen preview only') && has('Does not control vehicle lights') && has('Waiting for speed') && has('-- MPH'));
-    layout();
+    layout(0);
     const off = { alpha: 0, levels: [0, 0, 0] };
     selected(templates[0], off);
     tap('simulate');
@@ -143,11 +165,19 @@ async function check(available) {
     assert(levels.size > 50);
     tap('simulate'); assert(has('LIVE') && has('Waiting for speed'));
 
-    // The knob walks Back, the five rows in visual order, then Simulate.
+    // The arrows keep focus for repeated presses. Turning past Next walks the five rows, then Simulate.
     turn(0); turn(1); turn(display._tabList().tabs.length);
     assert.strictEqual(display.focusKey, 'tgt:ambient:return');
-    for (const item of templates) {
-        chooseNext(key(item)); selected(item, off);
+    choose(prev); layout(4); selected(templates[0], off);
+    choose(prev, 0); layout(3);
+    choose(next); layout(4);
+    choose(next, 0); layout(0); selected(templates[0], off);
+    for (const [i, item] of templates.entries()) {
+        if (i && i % 5 === 0) {
+            choose(next, -5); layout(i / 5);
+            selected(templates[i - 1], off);
+        }
+        choose(key(item)); selected(item, off);
         tap('simulate');
         const drive = fade.create(item.id), start = ms;
         for (const elapsed of [0, 500, 500 + item.riseMs / 2, 7000, 12000, 12500, 12500 + item.fallMs / 2]) {
@@ -159,22 +189,33 @@ async function check(available) {
         }
         tap('simulate'); selected(item, off);
     }
-    chooseNext('simulate');
-    const last = templates[templates.length - 1], start = ms, drive = fade.create(last.id);
+    choose('simulate');
+    const last = templates[templates.length - 1], other = rows(4)[0], start = ms, drive = fade.create(last.id);
     drive.step(ms, 0);
-    for (const item of templates) {
+    for (const [i, item] of templates.entries()) {
         ms += 375; await draw();
         const mph = fade.demoMph(ms - start), before = drive.step(ms, mph);
+        if (i % 5 === 0) {
+            tap(next); layout(i / 5);
+            selected(templates[i - 1] || last, before);
+        }
         tap(key(item)); drive.select(item.id);
         assert(has('SIMULATION') && has(Math.floor(mph) + ' MPH'));
         selected(item, before);
     }
     tap('simulate'); selected(last, off);
-    const old = [target(key(templates[0])), target('simulate'), target('return')];
+    // Even after cycling back to the same rows, callbacks from the earlier visit are stale.
+    const old = [key(other), prev, next, 'simulate', 'return'].map(target);
+    for (const k of [next, prev]) {
+        tap(k);
+        for (const q of old) await q.run();
+        layout(k === next ? 0 : 4); assert(has('LIVE')); selected(last, off);
+    }
+    tap(prev); layout(3);
     tap('return'); assert(target('back'));
     tap('automatic');
     for (const q of old) await q.run();
-    assert(has('LIVE')); selected(last, off);
+    layout(4); assert(has('LIVE')); selected(last, off);
     tap('return');
     assert.strictEqual(writes, 0);
     if (available) {
@@ -195,14 +236,19 @@ async function check(available) {
         await startDemo.run(); assert(has('SIMULATION'));
         a.mph = 0.1; changed(); await draw(); assert(has('LIVE') && !target('simulate'));
         await startDemo.run(); assert(has('LIVE')); selected(last, off);
-        tap(key(templates[0]));
+        tap(next); tap(key(templates[0]));
         a.mph = 21; await draw(); ms += 1500; await draw(); assert(has('21 MPH') && has('50%'));
         tap(key(templates[1]));
         assert(has('LIVE') && has('21 MPH') && !target('simulate'));
-        selected(templates[1], { alpha: 0.5, levels: [0.5, 0.5, 0.5] });
+        const half = { alpha: 0.5, levels: [0.5, 0.5, 0.5] };
+        selected(templates[1], half);
+        tap(next); layout(1); selected(templates[1], half);
+        tap(key(templates[5])); selected(templates[5], half);
+        assert(has('LIVE') && has('21 MPH') && !target('simulate'));
+        tap(prev); tap(key(templates[1])); selected(templates[1], half);
         a.mph = null; await draw(); assert(has('Waiting for speed') && has('-- MPH'));
         ms += 1900; await draw(); assert(has('0%'));
-        a.mph = 0; tap(key(last)); tap('return');
+        a.mph = 0; tap(prev); tap(key(last)); tap('return');
         await target('toggle').run(); assert(a.enabled && has('Turn off'));
         await automatic.run();
         for (const q of old) await q.run();
@@ -222,16 +268,18 @@ async function check(available) {
         try { await automatic.run(); } finally { fade.create = create; }
         assert(target('back') && !target('automatic'));
         a.handingBack = false; await draw();
-        tap('automatic'); assert(has('LIVE'));
-        a.handingBack = true;
-        await target(key(templates[0])).run();
-        assert(target('back') && !target('automatic'), 'Handoff must close an active preview');
-        a.handingBack = false; await draw();
+        for (const k of [key(other), next]) {
+            tap('automatic'); assert(has('LIVE'));
+            a.handingBack = true;
+            await target(k).run();
+            assert(target('back') && !target('automatic'), 'Handoff must close an active preview');
+            a.handingBack = false; await draw();
+        }
     }
     a.mph = null;
     for (const cancel of [() => visible('MAIN', false), () => focus('MAIN', false), () => panic(true), () => { display.sheet = {}; }]) {
         tap('automatic'); tap('simulate');
-        const stale = target(key(templates[0]));
+        const stale = target(key(other));
         cancel(); await stale.run(); await draw(); assert(!has('SIMULATION') && target('back'));
         display.sheet = null; visible('MAIN', true); focus('MAIN', true); panic(false); await draw();
         tap('automatic'); assert(has('LIVE')); selected(last, off);
@@ -242,7 +290,7 @@ async function check(available) {
     await target('open').run(); await clicks.BTN_PREV(); assert.strictEqual(cv.chrome.tabs.sel, 3);
     await clicks.BTN_PAGE(); assert(target('open'));
     tap('open'); tap('automatic'); tap('simulate');
-    const stale = target(key(templates[0]));
+    const stale = target(key(other));
     display._openTab(1); await stale.run(); assert.strictEqual(cv.chrome.tabs.sel, 1);
     display._openTab(0); assert(target('open'));
     tap('open'); tap('automatic'); selected(last, off);

@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G80 M3 | ID8 app shortlist</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:dark;scroll-padding-top:140px}
+body{margin:0;background:#06080c;color:#f4f7fc;font:15px/1.4 Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1440px,94%);margin:auto;padding:clamp(16px,2.5vh,30px) 0 40px}
+header,.brand,.row,.studio,.views,button{display:flex;align-items:center;gap:12px}
+header,.row{justify-content:space-between}
+header{margin-bottom:14px}
+.brand{gap:18px}
+.mark{flex:none;width:11px;height:38px;background:#4dc3ff;box-shadow:13px 0 #2253cd,26px 0 #e73648;transform:skew(-24deg);margin:0 20px 0 10px}
+small{display:block;font-size:11px;line-height:1.3;letter-spacing:.15em;text-transform:uppercase;color:#aab9cc;font-weight:600}
+h1,h2,p,dl,dd,ul{margin:0}
+h1{font-size:clamp(23px,2.4vw,36px);line-height:1.1;font-weight:500;letter-spacing:-.035em;margin-top:4px}
+h2{font-size:20px;line-height:1.2;letter-spacing:-.02em}
+a{color:#9fe6ff;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+svg{display:block}
+.icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.studio,button,input,select,textarea{font:inherit;color:inherit;border:1px solid #354154;border-radius:5px;min-width:0;background:#10161f}
+button,input,select,.studio{height:42px;padding:0 12px}
+button,select,.studio{cursor:pointer;touch-action:manipulation}
+button,.studio{justify-content:center;white-space:nowrap;gap:8px;font-size:14px;font-weight:600;background:#1b2431}
+.studio{padding:0 15px;gap:12px;color:#b9edff;border-color:#31506b;background:linear-gradient(#132031,#0d1723)}
+.studio:hover{text-decoration:none}
+button:disabled{opacity:.55;cursor:default}
+button:active:not(:disabled){background:#234a68}
+:focus-visible{outline:2px solid #7ce5ff;outline-offset:3px}
+@media(hover:hover){button:enabled:hover,a.studio:hover,input:hover,select:hover{border-color:#819bb6}}
+#workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,25vw,350px);align-items:start;gap:clamp(16px,1.8vw,26px)}
+.catalog{grid-area:1/1;min-width:0}
+.tools{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) 24% 136px auto;gap:12px 10px;align-items:center;background:#06080c;padding-bottom:14px}
+.views{grid-column:1/-2;gap:24px}
+.views button{height:48px;padding:0 1px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px;font-weight:500;color:#b0bed0}
+.views span{font-size:13px;color:#aab9cc}
+.views [aria-pressed=true]{border-color:#75dfff;color:white;font-weight:600}
+.views [aria-pressed=true] span{color:#8ce4ff}
+.views button:hover{color:white}
+#shown{justify-self:end;color:#adbbcd;font-size:13px;white-space:nowrap}
+.search{position:relative}
+.search svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#aab9cc;pointer-events:none}
+#query{width:100%;padding-left:40px}
+input::placeholder{color:#a3b0c3}
+select{width:100%;font-size:14px;padding-left:9px;text-overflow:ellipsis}
+#reset{background:none;color:#c6d3e3}
+#results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article,#plan,.notice{min-width:0;border:1px solid #2d394b;border-radius:9px;background:linear-gradient(#131b27,#0e141d);overflow-wrap:anywhere}
+article{display:flex;flex-direction:column;padding:17px 18px 14px}
+article .row{align-items:flex-start}
+article small{letter-spacing:.11em;color:#8fdcff}
+.pick{letter-spacing:.04em;color:#c9d8e9}
+article h2{margin-top:5px}
+article a{color:inherit}
+article a:hover{color:#b9edff}
+article .icon{display:inline-block;width:15px;height:15px;margin-left:5px;color:#96aec8}
+.choose{flex:none;height:38px;min-width:78px;color:#bceaff;background:#122e43;border-color:#305571}
+.choose:before{content:'';width:12px;height:12px;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat}
+.saved{background:linear-gradient(#1b3043,#121e2d);border-color:#7acff4}
+.saved .choose{color:#e1edfb;background:#192633;border-color:#68829c}
+.saved .choose:before{height:2px}
+.note{margin:10px 0 16px;color:#d9e2ed}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 13px;margin-top:auto;padding-top:11px;border-top:1px solid #293648;font-size:13px;line-height:1.35}
+dt,.version{color:#a5b4c8}
+dd{color:#d7e2ef}
+.notice{padding:32px;text-align:center;color:#c5d3e5}
+.notice h2{color:#f4f7fc;margin-bottom:7px}
+.notice button{margin:18px auto 0}
+aside{position:sticky;top:16px;grid-area:1/2;min-width:0}
+#plan{overflow:hidden;background:#10151e}
+.car{width:100%;height:auto;background:radial-gradient(ellipse at 48% 74%,#254262,#0c1827 58%,#080e16 85%)}
+.pad{padding:16px 18px}
+#total{font-size:14px;color:#8be0ff}
+#tip{color:#b5c4d8;font-size:14px;margin:10px 0 16px}
+ul{list-style:none;padding:0;max-height:clamp(100px,27vh,260px);overflow:auto;scrollbar-width:thin;margin:12px 0 16px}
+li{display:flex;align-items:center;justify-content:space-between;padding:8px 0;gap:8px;border-top:1px solid #2d3746}
+li span{display:block;font-size:12px;color:#adbbcd;margin-top:2px}
+li button{width:36px;height:36px;flex:none;border-color:transparent;background:none;color:#b6c7d9}
+li button:focus-visible{outline-offset:-2px}
+#copy{width:100%;background:#a7e5ff;color:#081726;border-color:#c6efff;height:44px;font-size:15px}
+#copy:disabled{background:#1b2b3d;color:#b2cadf;border-color:#2d4259;opacity:1}
+#copy:hover:enabled{background:#cff2ff}
+#storage{font-size:13px;text-align:center;color:#aab9cc;margin-top:9px}
+#manual{margin-top:12px;font-size:14px}
+textarea{display:block;width:100%;margin:10px 0;padding:8px;background:#06080c;resize:vertical}
+#manual button{width:100%}
+.reference{color:#adbbcd;font-size:14px;margin:16px 5px}
+.reference strong{color:#e2ebf7}
+.reference p+p{margin-top:9px}
+.snapshot{font-size:13px;border-top:1px solid #26313f;padding-top:12px;margin-top:15px}
+.snapshot a{display:inline-flex;align-items:center;gap:4px}
+.snapshot svg{width:14px;height:14px}
+.snapshot time{display:block;margin-top:3px}
+@media(max-width:1100px){
+  #workspace{grid-template-columns:minmax(0,1fr) 280px}
+  #results{grid-template-columns:minmax(0,1fr);gap:10px}
+  .tools{grid-template-columns:minmax(0,1fr) 26% 122px auto;gap:10px 8px}
+  .views{gap:16px}
+  .views button{font-size:15px}
+  .pad{padding:14px}
+}
+@media(max-width:920px){
+  .brand{gap:12px}.mark{width:8px;height:30px;box-shadow:10px 0 #2253cd,20px 0 #e73648;margin-right:22px}
+  #workspace{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+  aside{position:static;display:flex;flex-direction:column-reverse;gap:12px}
+  .reference{margin:0;font-size:13px}
+  .reference p,.snapshot,.snapshot time{display:inline;margin:0;padding:0;border:0}
+  .snapshot{white-space:nowrap}
+  .snapshot time:before{content:' · '}
+  #plan:not(.filled),#plan .car,#plan h2,#total,#tip,#selected{display:none}
+  .pad{padding:9px 12px}
+  .actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row-reverse}
+  #copy{flex:none;width:auto;min-width:135px}
+  #storage{margin:0;text-align:left}
+  #results{grid-template-columns:repeat(2,minmax(0,1fr))}
+  article{padding:14px}
+  .tools{grid-template-columns:minmax(0,1fr) 24% 124px auto}
+}
+@media(max-width:730px){
+  #results{grid-template-columns:100%}
+  .tools{grid-template-columns:minmax(0,1fr) 25% 116px auto}
+  input,select{font-size:16px}
+}
+@media(max-width:610px){
+  html{scroll-padding-top:172px}
+  main{width:calc(100% - 28px);padding-top:14px}
+  header{gap:8px;margin-bottom:11px}
+  .brand{gap:8px}small{font-size:10px;letter-spacing:.09em}h1{font-size:20px}
+  .studio{font-size:13px;padding:0 10px;gap:7px}
+  .studio .icon{display:none}
+  .tools{grid-template-columns:minmax(0,1fr) 117px auto;gap:8px;padding-bottom:11px}
+  .views{grid-column:1/-1;justify-content:space-between;gap:6px}
+  .views button{gap:5px;height:44px;font-size:14px}
+  #shown{grid-area:2/3;justify-self:center}
+  .search{grid-column:1/3}
+  #reset{padding:0 8px;gap:5px}
+  .choose{height:42px;min-width:74px;padding:0 10px}
+  .note{margin:9px 0 13px}
+  .notice{padding:20px 14px}
+  .snapshot{display:block;margin-top:4px}
+}
+@media(max-width:390px){
+  .studio svg{display:none}.studio{padding:0 8px}
+  .views button{font-size:13px;gap:3px}.views span{font-size:12px}
+  .tools{grid-template-columns:minmax(0,1fr) 111px 60px;gap:8px 6px}
+  #reset .icon{display:none}#shown{font-size:12px}
+  select{padding-left:5px}
+  h2{font-size:18px}
+}
+@media(max-width:340px){
+  .mark{display:none}.views button{font-size:12px}.views{gap:3px}
+  .tools{grid-template-columns:minmax(0,1fr) 104px 55px}
+  #copy{min-width:0}.pad{padding:8px}
+}
+@media(min-width:921px) and (min-height:681px){aside{max-height:calc(100vh - 32px);overflow:auto;scrollbar-width:thin}}
+@media(max-height:680px){aside{position:static}}
+@media(max-height:480px){.tools{position:static}html{scroll-padding-top:10px}}
+</style>
+<main>
+<header>
+<div class="brand"><i class="mark" aria-hidden="true"></i><div><small>G80 M3 &nbsp; / &nbsp; iDrive 8</small><h1>App shortlist</h1></div></div>
+<a class="studio" href="ambient-preview.html">
+<svg width="46" height="20" viewBox="0 0 46 20" aria-hidden="true">
+<linearGradient id="trim"><stop stop-color="#55dfff"/><stop offset=".55" stop-color="#5787ff"/><stop offset="1" stop-color="#ef77b1"/></linearGradient>
+<g stroke="url(#trim)" fill="none" stroke-linecap="round"><path id="strip" d="M2 14L8 7Q9 6 12 6L23 7L34 6Q37 6 38 7L44 14" stroke-width="2"/><use href="#strip" stroke-width="6" opacity=".23"/></g>
+</svg>Lighting studio<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+</header>
+<div id="message" class="notice" role="status">Loading the ID8 catalog…<noscript> Enable JavaScript to use the shortlist.</noscript></div>
+<div id="workspace" hidden>
+<aside aria-label="Plan and catalog notes">
+<section id="plan" aria-label="Shortlist plan">
+<svg class="car" viewBox="0 0 500 184" aria-hidden="true">
+<defs>
+<linearGradient id="paint" x2="0" y2="1">
+<stop stop-color="#9ac8f8"/><stop offset=".12" stop-color="#466897"/><stop offset=".34" stop-color="#214878"/><stop offset=".42" stop-color="#699bd1"/><stop offset=".48" stop-color="#a1d7ff"/><stop offset=".51" stop-color="#4677a8"/><stop offset=".64" stop-color="#1e3e65"/><stop offset=".83" stop-color="#0a1a30"/><stop offset=".94" stop-color="#335881"/><stop offset="1" stop-color="#0a1421"/>
+</linearGradient>
+<linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#476387"/><stop offset=".55" stop-color="#182738"/><stop offset="1" stop-color="#080d14"/></linearGradient>
+<linearGradient id="rim" x2=".1" y2="1"><stop stop-color="#b5c9de"/><stop offset=".5" stop-color="#556479"/><stop offset="1" stop-color="#28374c"/></linearGradient>
+<radialGradient id="beam"><stop stop-color="#9feaff" stop-opacity=".75"/><stop offset="1" stop-color="#4db6ff" stop-opacity="0"/></radialGradient>
+<g id="wheel">
+<circle r="34" fill="#05080d" stroke="#111923" stroke-width="2"/><circle r="27" fill="#111823" stroke="url(#rim)" stroke-width="2"/>
+<circle r="19" fill="none" stroke="#354152" stroke-width="7"/><path d="M15-12L21-9V8L15 10Z" fill="#b82031"/>
+<g fill="none" stroke="url(#rim)" stroke-width="2.3"><path id="spoke" d="M-9-25L0-8L9-25M0-8V0"/>
+<use href="#spoke" transform="rotate(60)"/><use href="#spoke" transform="rotate(120)"/><use href="#spoke" transform="rotate(180)"/><use href="#spoke" transform="rotate(240)"/><use href="#spoke" transform="rotate(300)"/></g>
+<circle r="6" fill="#151c29" stroke="#58697e"/><circle r="3.5" fill="#c4def7"/><path d="M0 0V-3.5A3.5 3.5 0 0 0-3.5 0ZM0 0V3.5A3.5 3.5 0 0 0 3.5 0Z" fill="#1b71b9"/>
+</g>
+</defs>
+<path d="M0 148H500V184H0Z" fill="#060c13" opacity=".6"/><ellipse cx="245" cy="155" rx="234" ry="9" fill="#020406"/>
+<path d="M34 149L26 141L31 111L26 102L30 91L50 80Q72 74 157 67L216 34Q233 24 268 24Q311 23 335 29L411 65L454 63L461 76L458 95L468 105L464 132L452 139L411 146V126A38 38 0 0 0 335 126L334 147H147L146 126A38 38 0 0 0 70 126L69 149Z" fill="url(#paint)" stroke="#5c7797"/>
+<path d="M54 80Q93 69 161 65L214 35Q233 20 301 24Q330 24 350 34L411 65L396 64L334 34Q300 21 240 31L161 69Z" fill="#0b1320" stroke="#7a9ab8"/>
+<path d="M172 68L221 37Q234 29 262 29Q312 28 332 34L388 63L361 62L366 67Z" fill="url(#glass)" stroke="#070d16" stroke-width="4"/>
+<path d="M178 65L222 37Q239 28 283 29L232 65Z" fill="#84abd6" opacity=".14"/>
+<path d="M272 30L258 67H275L280 30ZM324 32L352 67H358L328 32Z" fill="#070d16"/>
+<path d="M37 88L119 81L406 74L437 79L147 87L34 100Z" fill="#d6eeff" opacity=".21"/>
+<path d="M146 101L166 135L321 133L340 104Q323 124 303 124H193Q167 124 146 101Z" fill="#4672a1" opacity=".35"/>
+<path d="M181 69L168 88Q163 107 174 138H315L331 111L359 85L359 69M267 69L261 95V138" fill="none" stroke="#0c223d" stroke-width="1.6"/>
+<path d="M237 84H253M329 82H345" fill="none" stroke="#0a1729" stroke-width="4" stroke-linecap="round"/>
+<path d="M179 69L187 62Q181 59 192 55L208 57Q212 63 205 67H192L187 72H178Z" fill="#081522" stroke="#436188"/>
+<path d="M186 60L202 61M149 144L332 143" stroke="#9cb9d9" stroke-width="2"/>
+<path d="M22 145L68 142V151L20 150ZM143 146L163 140L332 139L337 150H144ZM410 142L463 131L455 141L410 149Z" fill="#03070d"/>
+<path d="M144 92L162 91L158 98L163 115L151 107Z" fill="#050c14"/><path d="M150 95H157" stroke="#7cbff7" stroke-width="2"/>
+<path d="M30 106L59 112L48 136L27 140L34 126ZM29 91L73 86L60 101L29 99Z" fill="#030710"/>
+<path d="M27 114L48 118L40 131M424 114L458 111L449 127L418 132" fill="none" stroke="#375477" stroke-width="3"/>
+<path d="M32 97L27 92L65 89L54 98H44Z" fill="#7dcaff"/><path d="M31 91L35 97L42 96L44 92M48 90L51 96L58 95L61 90" fill="none" stroke="white" stroke-width="2.5"/>
+<ellipse cx="32" cy="94" rx="58" ry="11" fill="url(#beam)"/>
+<path d="M406 67L442 65L456 60M405 76L460 74L458 94L435 91Z" fill="#230d1b" stroke="#040811" stroke-width="3"/>
+<path d="M414 78L456 77L455 88L434 86ZM461 111L446 113" fill="none" stroke="#fb3e53" stroke-width="3"/>
+<path d="M69 121Q72 88 106 86Q136 85 147 114M335 111Q347 81 377 84Q403 85 414 113" stroke="#9dbdd9" stroke-width="1.7" fill="none"/>
+<use href="#wheel" x="108" y="128"/><use href="#wheel" x="373" y="128"/>
+</svg>
+<div class="pad">
+<div class="row"><h2>Your shortlist</h2><span id="total" aria-live="polite"></span></div>
+<p id="tip">Add ideas from the catalog, then copy a plan with notes and listing links.</p>
+<ul id="selected" hidden></ul>
+<div class="actions">
+<button id="copy" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>Copy plan</button>
+<div id="storage" role="status"></div>
+</div>
+<div id="manual" hidden>
+<label for="text">Clipboard unavailable. Copy the selected text:</label>
+<textarea id="text" readonly rows="5"></textarea><button id="close">Done</button>
+</div>
+</div>
+</section>
+<div class="reference">
+<p><strong>Ideas only.</strong> No installs or vehicle connection.</p>
+<p>Tests may cover another car or a whole source. <strong>G80 compatibility is unverified.</strong></p>
+<div class="snapshot"><a id="catalog" href="https://mgu-apps-explorer.netlify.app/#hmi=ID8" target="_blank" rel="noopener noreferrer">MGU Apps Explorer<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M6 5h13v13"/></svg></a> <time id="date"></time></div>
+</div>
+</aside>
+<section class="catalog" aria-label="ID8 catalog">
+<div class="tools">
+<div class="views" role="group" aria-label="Which apps to show">
+<button id="picks" aria-pressed="true">G80 picks <span></span></button>
+<button id="all" aria-pressed="false">All ID8 <span></span></button>
+<button id="saved" aria-pressed="false">Shortlist <span></span></button>
+</div>
+<span id="shown" role="status"></span>
+<div class="search">
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+<input type="search" id="query" aria-label="Search apps, notes, sources and requirements" placeholder="Search apps, notes, sources…" autocomplete="off">
+</div>
+<select id="category" aria-label="Filter by category"><option value="">All categories</option></select>
+<select id="sort" aria-label="Sort by" title="G80 focus starts with lighting, gauges, BM3 and warm-up ideas, then shows other G80 picks before the rest of ID8."><option value="focus">G80 focus</option><option value="title">Name A–Z</option><option value="category">By category</option><option value="repo">By source</option></select>
+<button id="reset" aria-label="Reset filters and sort"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>Reset</button>
+</div>
+<div id="results"></div>
+<div class="notice" id="empty" hidden><h2></h2><p></p><button></button></div>
+</section>
+</div>
+<template id="listing">
+<article>
+<div class="row"><div>
+<small><span class="category"></span><span class="pick"> · G80 pick</span></small>
+<h2><a target="_blank" rel="noopener noreferrer" title="Open original listing in a new tab"><span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5M6 5h13v13"/></svg></a></h2>
+</div><button class="choose">Add</button></div>
+<p class="note"></p>
+<dl>
+<dt>Source</dt><dd><span class="repo"></span><span class="version"></span></dd>
+<dt>Requires</dt><dd class="needs"></dd>
+<dt>Test report</dt><dd class="report"></dd>
+</dl>
+</article>
+</template>
+<template id="item"><li><div><strong></strong><span></span></div><button><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19L19 5"/></svg></button></li></template>
+</main>
+<script src="id8-options-data.js"></script>
+<script>
+(function () {
+  'use strict';
+  function el(id) { return document.getElementById(id); }
+  function clone(id) { return el(id).content.firstElementChild.cloneNode(true); }
+  var data = window.ID8_OPTIONS;
+  if (!data || !Array.isArray(data.apps) || !data.apps.length) {
+    el('message').textContent = 'ID8 catalog unavailable. Keep id8-options-data.js beside this page and reload.';
+    return;
+  }
+
+  var query = el('query'), category = el('category'), sort = el('sort'), results = el('results');
+  var selected = el('selected'), empty = el('empty'), copy = el('copy');
+  var view = 'picks', modes = ['picks', 'all', 'saved'];
+  var key = 'g80.id8.shortlist.v1', prefix = 'g80.id8.shortlist.v2.';
+  var saved = new Set(), local = true;
+  var pending = new Map(), lastPlan, copyId = 0;
+  var apps = data.apps, byKey = new Map(), cards = new Map(), search = new Map();
+  function listing(app) { return 'https://mgu-apps-explorer.netlify.app/#app=' + encodeURIComponent(app.key); }
+  function requirements(app) { return app.requires.join(', ') || 'None listed'; }
+  function version(app) { return app.version ? ' · ' + (/^\d/.test(app.version) ? 'v' : '') + app.version : ''; }
+  function report(app) {
+    var label = {yes:'Yes', part:'Partial', no:'No'}[app.test] || 'Unknown';
+    if (app.scope === 'source') return label + ' (source)';
+    if (app.scope === 'app') return label + ' (app)';
+    return label === 'Unknown' ? label : label + ' (scope unknown)';
+  }
+  function normalize(text) { return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  var categories = new Set();
+  apps.forEach(function (app) {
+    byKey.set(app.key, app);
+    categories.add(app.category);
+    search.set(app.key, normalize([app.title, app.repo, app.category, app.note, app.key,
+      app.requires.join(' '), app.version, report(app)].join(' ')));
+  });
+  Array.from(categories).sort().forEach(function (name) {
+    var option = document.createElement('option');
+    option.textContent = option.value = name;
+    category.appendChild(option);
+  });
+  el('date').dateTime = data.date;
+  el('date').textContent = 'ID8 snapshot ' + data.date;
+  el('picks').querySelector('span').textContent = apps.filter(function (app) { return app.pick; }).length;
+  el('all').querySelector('span').textContent = apps.length;
+
+  function paint(card, app) {
+    var added = saved.has(app.key), button = card.querySelector('button');
+    card.classList.toggle('saved', added);
+    button.textContent = added ? 'Remove' : 'Add';
+    button.setAttribute('aria-label', button.textContent + ' ' + app.title + ' (' + app.repo + ')' +
+      (added ? ' from shortlist' : ' to shortlist'));
+  }
+  function makeCard(app) {
+    var card = clone('listing'), link = card.querySelector('a');
+    link.href = listing(app);
+    link.querySelector('span').textContent = app.title;
+    link.setAttribute('aria-label', app.title + ' (' + app.repo + '), original listing in a new tab');
+    card.querySelector('.category').textContent = app.category;
+    card.querySelector('.repo').textContent = app.repo;
+    card.querySelector('.version').textContent = version(app);
+    card.querySelector('.note').textContent = app.note;
+    card.querySelector('.needs').textContent = requirements(app);
+    card.querySelector('.report').textContent = report(app);
+    card.querySelector('button').onclick = function () { toggle(app, card); };
+    paint(card, app);
+    cards.set(app.key, card);
+    return card;
+  }
+  function plan() {
+    copyId++;
+    var count = saved.size;
+    el('plan').classList.toggle('filled', count > 0);
+    el('total').textContent = count + (count === 1 ? ' app' : ' apps');
+    el('saved').querySelector('span').textContent = count;
+    el('tip').hidden = count > 0;
+    copy.disabled = selected.hidden = !count;
+    el('manual').hidden = true;
+    el('storage').textContent = local ? 'Saved in this browser only.' : 'This tab only. Copy before closing.';
+    selected.textContent = '';
+    saved.forEach(function (id) {
+      var app = byKey.get(id), item = clone('item'), remove = item.querySelector('button');
+      item.querySelector('strong').textContent = app.title;
+      item.querySelector('span').textContent = app.repo;
+      remove.setAttribute('aria-label', 'Remove ' + app.title + ' (' + app.repo + ') from shortlist');
+      remove.onclick = function () { toggle(app, item); };
+      selected.appendChild(item);
+    });
+  }
+  function syncPlan(write) {
+    var wasLocal = local, readable, ranks = new Map(), rank = 0;
+    try {
+      var store = window.localStorage, raw = store.getItem(key), keys;
+      try { keys = JSON.parse(raw); } catch (err) { keys = []; }
+      if (Array.isArray(keys)) keys.forEach(function (id) {
+        if (byKey.has(id) && !ranks.has(id)) ranks.set(id, ++rank);
+      });
+      // Each app overrides v1 independently: zero removes it, positive ranks keep add order.
+      byKey.forEach(function (app, id) {
+        var choice = store.getItem(prefix + id);
+        if (choice === '0') ranks.delete(id);
+        else if (+choice > 0 && Number.isSafeInteger(+choice)) {
+          ranks.set(id, +choice);
+          rank = Math.max(rank, +choice);
+        }
+      });
+      saved = new Set(Array.from(ranks.keys()).sort(function (a, b) {
+        return ranks.get(a) - ranks.get(b) || a.localeCompare(b);
+      }));
+      readable = true;
+    } catch (err) { readable = false; }
+
+    pending.forEach(function (add, id) {
+      if (add) saved.add(id);
+      else saved.delete(id);
+      if (write && readable) {
+        try {
+          store.setItem(prefix + id, String(add ? ranks.get(id) || ++rank : 0));
+          pending.delete(id);
+        } catch (err) { /* Retry only unsaved choices on the next edit. */ }
+      }
+    });
+    local = readable && !pending.size;
+    var value = JSON.stringify(Array.from(saved));
+    if (value === lastPlan && local === wasLocal) return;
+    lastPlan = value;
+    cards.forEach(function (card, id) { paint(card, byKey.get(id)); });
+    plan();
+    if (view === 'saved') render();
+  }
+  function toggle(app, row) {
+    var fromPlan = row.parentNode === selected, index = Array.prototype.indexOf.call(row.parentNode.children, row);
+    pending.set(app.key, !fromPlan && !saved.has(app.key));
+    syncPlan(true);
+    if (fromPlan || view === 'saved') {
+      var list = fromPlan ? selected : results;
+      var next = list.children[index] || list.lastElementChild;
+      (next ? next.querySelector('button') : el('saved')).focus();
+    }
+  }
+
+  var featured = [
+    'IterioDev/car-apps/iteriodev_ambient',
+    'kazdenleo/mgu-car-expenses/cabin_lights',
+    'cauliflowermossgrape/idrive7-apps/car_vitals',
+    'danny67999/mgu-bm3-live-adjustments-idrive-8/bm3_live_id8',
+    'Provenperformancesolutions/proven-apps/pps_warmup',
+    'vincare/vkperformanceApps/vclusters'
+  ];
+  function priority(app) {
+    if (!app.pick) return featured.length + 2;
+    var rank = featured.indexOf(app.key);
+    if (rank !== -1) return rank;
+    return app.category === 'Vehicle functions' ? featured.length : featured.length + 1;
+  }
+  function render() {
+    var words = normalize(query.value.trim()).split(/\s+/), field = sort.value;
+    var matches = apps.filter(function (app) {
+      if (view === 'picks' && !app.pick) return false;
+      if (view === 'saved' && !saved.has(app.key)) return false;
+      if (category.value && category.value !== app.category) return false;
+      return words.every(function (word) { return search.get(app.key).indexOf(word) !== -1; });
+    });
+    matches.sort(function (a, b) {
+      var order = field === 'focus' ? priority(a) - priority(b) : a[field].localeCompare(b[field]);
+      return order || a.title.localeCompare(b.title) || a.repo.localeCompare(b.repo);
+    });
+    var fragment = document.createDocumentFragment();
+    matches.forEach(function (app) {
+      var card = cards.get(app.key) || makeCard(app);
+      card.querySelector('.pick').hidden = view === 'picks' || !app.pick;
+      fragment.appendChild(card);
+    });
+    results.textContent = '';
+    results.appendChild(fragment);
+    el('shown').textContent = matches.length + ' shown';
+    el('reset').disabled = !query.value && !category.value && field === 'focus';
+    empty.hidden = matches.length > 0;
+    if (!matches.length) {
+      var noneSaved = view === 'saved' && !saved.size;
+      empty.querySelector('h2').textContent = noneSaved ? 'Your shortlist is empty' : 'No matching apps';
+      empty.querySelector('p').textContent = noneSaved ? 'Select Add on any listing to keep it here.' : 'Try a different search or category.';
+      var action = empty.querySelector('button');
+      action.textContent = noneSaved ? 'Browse G80 picks' : view === 'picks' ? 'Search all ID8' : 'Reset filters';
+      action.onclick = function () {
+        if (noneSaved) { reset(); el('picks').click(); }
+        else if (view === 'picks') el('all').click();
+        else reset();
+        query.focus();
+      };
+    }
+  }
+  function refresh() {
+    render();
+    if (window.pageYOffset) window.scrollTo(0, 0);
+  }
+  function reset() {
+    category.value = query.value = '';
+    sort.value = 'focus';
+    refresh();
+  }
+  modes.forEach(function (mode) {
+    el(mode).onclick = function () {
+      view = mode;
+      modes.forEach(function (id) { el(id).setAttribute('aria-pressed', String(id === view)); });
+      if (view === 'saved') reset();
+      else refresh();
+    };
+  });
+  query.oninput = category.onchange = sort.onchange = refresh;
+  el('reset').onclick = function () { reset(); query.focus(); };
+
+  function planText() {
+    var lines = ['G80 M3 | ID8 app shortlist (' + saved.size + ')',
+      'Ideas only. No installation. Test reports do not verify G80 compatibility.',
+      'MGU Apps Explorer snapshot ' + data.date + ': ' + el('catalog').href];
+    saved.forEach(function (id) {
+      var app = byKey.get(id);
+      lines.push('', app.title + ' (' + app.category + ')', 'Source: ' + app.repo + version(app));
+      if (app.note) lines.push(app.note);
+      lines.push('Requires: ' + requirements(app), 'Test report: ' + report(app), listing(app));
+    });
+    return lines.join('\n');
+  }
+  copy.onclick = function () {
+    var request = ++copyId, text = planText();
+    function manual() {
+      if (request !== copyId) return;
+      el('manual').hidden = false;
+      el('text').value = text;
+      el('text').focus();
+      el('text').select();
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () {
+        if (request !== copyId) return;
+        el('manual').hidden = true;
+        el('storage').textContent = local ? 'Plan copied.' : 'Plan copied. Saved in this tab only.';
+      }, manual);
+    } catch (err) { manual(); }
+  };
+  el('close').onclick = function () { copyId++; el('manual').hidden = true; copy.focus(); };
+  window.addEventListener('storage', function (event) {
+    if (event.key === key || event.key === null || event.key.indexOf(prefix) === 0) syncPlan();
+  });
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) syncPlan();
+  });
+  syncPlan();
+  render();
+  el('message').hidden = true;
+  el('workspace').hidden = false;
+}());
+</script>
+</html>

@@ -28,6 +28,7 @@ const W = 1600, H = 520;
 const INK = { white: '#f3f6fc', muted: '#94a4bb', quiet: '#62738b', blue: '#389cff', red: '#eb405c', corn: '#e8c547', panel: '#101b2b', stripe: ['#6fc3ff', '#1f5cb0', '#eb405c'] };
 const KMH_TO_MPH = 0.621371192237334, L_PER_GAL = 3.785411784;
 const PAGES = ['Home', 'Fuel & Ethanol', 'Blind Spot', 'Flex Test'];
+const COLLECTIONS = Array.from(new Set(ambientFade.templates.map(item => item.collection)));
 
 // DME (0x12) candidates, first that answers wins. 550D is MG1's PROZENT_ALK_KRST: only a flex-fuel flash fills it.
 const ETHANOL = [
@@ -101,14 +102,18 @@ mgu.run({
 
         const ambient = ctx.background && ctx.background.ambient;
         let page = 0, ambientOpen = false, preview = null, simulation = null;
-        let template = ambientFade.templates[0], direction, directionUntil = 0;
+        let template = ambientFade.templates[0], collection, direction, directionUntil = 0;
+        function browse(name) {
+            // A fresh list per visit invalidates old taps even after wrapping back around.
+            collection = ambientFade.templates.filter(item => item.collection === name);
+        }
         function resetFade() {
             directionUntil = 0;
             preview.reset();
         }
         function leavePreview() {
             directionUntil = 0;
-            preview = simulation = null;
+            preview = simulation = collection = null;
         }
         function previewBlocked(a) {
             return stopped || closing || !!(a && (a.enabled || a.handingBack));
@@ -352,7 +357,10 @@ mgu.run({
             cv.text((a && G.isNum(a.mph) ? Math.floor(a.mph) : '--') + ' MPH', 800, 106, 33, t.text, { align: 'right', font: 'bold' });
             cv.text('BMW profile ' + (a && G.isNum(a.profile) ? a.profile : '--'), 828, 106, 27, t.text);
             G.button(cv, t, 1080, 62, 212, 62, 'Automatic', () => {
-                if (ambientOpen && !preview && (!ui.isVisible || shown()) && !previewBlocked(ambient && ambient.model())) preview = ambientFade.create(template.id);
+                if (ambientOpen && !preview && (!ui.isVisible || shown()) && !previewBlocked(ambient && ambient.model())) {
+                    preview = ambientFade.create(template.id);
+                    browse(template.collection);
+                }
                 return render();
             }, { key: 'ambient:automatic', busy: previewBlocked(a) });
             G.button(cv, t, 1312, 62, 240, 62, 'Back to Home', () => select(0), { key: 'ambient:back' });
@@ -381,24 +389,35 @@ mgu.run({
             }, { key: 'ambient:toggle', primary: true, busy: !a || (!on && !a.canEnable) });
         }
 
-        function drawTemplates(cv, t, session) {
-            ambientFade.templates.forEach((item, i) => {
-                const y = 146 + i * 72;
-                G.chip(cv, t, 48, y, 368, 60, item.name, item === template, () => {
-                    if (preview !== session) return;
-                    checkPreview(ambient && ambient.model());
-                    if (preview && item !== template) {
-                        session.select(item.id);
+        function drawTemplates(cv, t, act) {
+            const name = collection[0].collection, index = COLLECTIONS.indexOf(name), count = COLLECTIONS.length;
+            const step = by => act(() => browse(COLLECTIONS[(index + by + count) % count]));
+            const center = { align: 'center', font: 'bold' };
+            G.button(cv, t, 48, 132, 76, 56, '<', step(-1), { key: 'ambient:collection:prev' });
+            cv.text('COLLECTION ' + (index + 1) + ' / ' + count, 232, 152, 20, INK.muted, center);
+            cv.text(name, 232, 181, 26, t.text, center);
+            G.button(cv, t, 340, 132, 76, 56, '>', step(1), { key: 'ambient:collection:next' });
+            collection.forEach((item, i) => {
+                const y = 196 + i * 64;
+                G.chip(cv, t, 48, y, 368, 56, item.name, item === template, act(() => {
+                    if (item !== template) {
+                        preview.select(item.id);
                         template = item;
                     }
-                    return render();
-                }, { key: 'ambient:template:' + item.id, maxSize: 24 });
-                mStripe(cv, 264, y + 16, 28, item.colors, 22);
+                }), { key: 'ambient:template:' + item.id, maxSize: 24 });
+                mStripe(cv, 264, y + 14, 28, item.colors, 22);
             });
         }
 
         function drawAutomatic(cv, t, a) {
-            const session = preview, now = clock(), simulated = simulation !== null;
+            const session = preview, items = collection, now = clock(), simulated = simulation !== null;
+            const act = fn => () => {
+                if (preview !== session || collection !== items) return;
+                const current = ambient && ambient.model();
+                checkPreview(current);
+                if (preview) fn(current);
+                return render();
+            };
             const live = a && G.isNum(a.mph) ? a.mph : null;
             const mph = simulated ? ambientFade.demoMph(now - simulation) : live;
             const state = session.step(now, mph);
@@ -414,12 +433,9 @@ mgu.run({
             cv.text('AUTOMATIC', 96, 107, 38, t.text, bold);
             cv.text('Screen preview only', 464, 103, 27, INK.stripe[0], bold);
             cv.text('Does not control vehicle lights', 770, 102, 23, t.dim);
-            G.button(cv, t, 1216, 62, 336, 62, 'Back to Ambient MPH', () => {
-                if (preview === session) leavePreview();
-                return render();
-            }, { key: 'ambient:return' });
+            G.button(cv, t, 1216, 62, 336, 62, 'Back to Ambient MPH', act(leavePreview), { key: 'ambient:return' });
 
-            drawTemplates(cv, t, session);
+            drawTemplates(cv, t, act);
             const cx = 1012;
             cv.text((mph === null ? '--' : Math.floor(mph)) + ' MPH', 626, 218, 58, t.text, center);
             cv.text(simulated ? 'SIMULATION' : 'LIVE', cx, 166, 23, simulated ? t.warn : INK.stripe[0], center);
@@ -446,20 +462,17 @@ mgu.run({
                 cv.polyline(path, 4, G.mix(color, '#ffffff', 0.75));
             });
             cv.alpha(1);
-            cv.text(template.name, cx, 350, 36, t.text, center);
-            cv.text(template.pattern, cx, 386, 25, INK.muted, center);
+            cv.text('ACTIVE / ' + template.collection, cx, 333, 20, INK.stripe[0], center);
+            cv.text(template.name, cx, 373, 36, t.text, center);
+            cv.text(template.pattern, cx, 407, 25, INK.muted, center);
             const moving = live > 0;
             cv.text(simulated ? 'Simulated speed. Live resumes on motion.' : moving ? 'Stop to simulate a drive.' : 'Simulate acceleration, cruising and braking.', 854, 469, 23, t.dim);
-            G.button(cv, t, 480, 428, 336, 66, simulated ? 'Return to live' : 'Simulate drive', () => {
-                if (preview !== session) return;
-                const current = ambient && ambient.model();
-                checkPreview(current);
-                if (preview && simulated === (simulation !== null) && (simulated || !current || !(current.mph > 0))) {
+            G.button(cv, t, 480, 428, 336, 66, simulated ? 'Return to live' : 'Simulate drive', act(current => {
+                if (simulated === (simulation !== null) && (simulated || !current || !(current.mph > 0))) {
                     simulation = simulated ? null : clock();
                     resetFade();
                 }
-                return render();
-            }, { key: 'ambient:simulate', primary: true, busy: moving });
+            }), { key: 'ambient:simulate', primary: true, busy: moving });
         }
 
         function drawFlex(cv, t) {

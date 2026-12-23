@@ -2,23 +2,51 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>G80 M3 | Automatic cabin lighting</title>
+<title>G80 M3 | Ambient lighting simulator</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#06080c;color:#f4f7fc;font:15px Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}
-main{width:min(1440px,94%,max(920px,148vh));min-height:100vh;min-height:100svh;margin:auto;display:grid;grid-template-columns:100%;align-content:center;padding:clamp(10px,1.65vh,24px) 0;gap:clamp(10px,1.5vh,18px)}
-header,section,.row,.brand{display:flex;align-items:center;justify-content:space-between;gap:18px}
-small,.speed label,.tag{display:block;font-size:11px;line-height:13px;letter-spacing:.15em;text-transform:uppercase;color:#aab9cc;font-weight:600}
-h1{margin:4px 0 0;font-size:clamp(21px,2.4vw,36px);line-height:1.1;font-weight:500;letter-spacing:-.035em}
+[hidden]{display:none!important}
+:root{color-scheme:dark;--ice:#96dcff;--line:#2b3646;--muted:#aab9cc}
+body{margin:0;background:#070a0f;color:#f4f7fc;font:15px 'Helvetica Neue',Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1440px,94%,max(920px,148vh));min-height:100vh;min-height:100svh;margin:auto;display:grid;grid-template-columns:100%;align-content:center;padding:clamp(10px,1.5vh,24px) 0;gap:clamp(8px,1.25vh,16px)}
+header,.controls,.row,.brand,.tools{display:flex;align-items:center;justify-content:space-between;gap:18px}
+small,.speed label,.tag,.song label{display:block;font-size:11px;line-height:13px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);font-weight:600}
+h1{margin:3px 0 0;font-size:clamp(22px,2.2vw,34px);line-height:1.1;font-weight:500;letter-spacing:-.035em}
 .mark{flex:none;width:11px;height:38px;background:#4dc3ff;box-shadow:13px 0 #2253cd,26px 0 #e73648;transform:skew(-24deg);margin:0 20px 0 10px}
-.tag{color:#8cdfff;border:1px solid #284456;padding:9px 12px;border-radius:3px}
-.tag:before{content:'●';margin-right:8px}
-figure{margin:0;position:relative;background:#060a10;border:1px solid #26313f;border-radius:10px;overflow:hidden}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,200px));justify-content:center;text-align:center;padding:12px 0 2px;background:radial-gradient(ellipse at 50% 0,#142234,transparent 75%)}
-.stats div+div{border-left:1px solid #303947}
-output{display:block;font-size:clamp(20px,2vw,27px);line-height:30px;margin-top:2px}
-#motion{font-size:clamp(16px,1.55vw,23px);text-transform:capitalize}
-#alpha{color:#6ce1ff}
+.tag:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 8px 1px 0;background:var(--ice);box-shadow:0 0 9px #4caaff}
+button,.tools a{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#182230;color:inherit;border:1px solid #36465a;border-radius:5px;font:600 15px Arial,sans-serif;padding:0 20px;height:46px;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer;white-space:nowrap;text-decoration:none}
+.tools a,#music{font-size:14px;padding:0 16px;height:42px;background:#101824}
+.tools a{color:#b9edff;border-color:#31506b;background:linear-gradient(#132031,#0d1723)}
+.tools a:after,#music:after{content:'';display:block;width:7px;height:7px;border:solid var(--ice);border-width:2px 2px 0 0;transform:rotate(45deg)}
+button:focus-visible,a:focus-visible,input:focus-visible,.choice input:focus-visible+.card{outline:2px solid #7ce5ff;outline-offset:3px}
+figure{margin:0;position:relative;background:#060a10;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.stats{display:grid;grid-template-columns:1fr minmax(350px,44%) 1fr;align-items:center;padding:14px 2% 6px;background:radial-gradient(ellipse at 50% 0,#142739,transparent 80%)}
+.readings{display:grid;grid-template-columns:.8fr 1fr 1.25fr;text-align:center}
+.readings div+div{border-left:1px solid var(--line)}
+output{display:block;font-size:clamp(20px,2vw,27px);line-height:28px;margin-top:2px;letter-spacing:-.02em}
+#motion{font-size:clamp(17px,1.55vw,23px);text-transform:capitalize}
+#alpha{color:var(--ice)}
+#music{justify-self:end;min-width:122px}
+#music:after{transform:rotate(135deg);margin:0 0 4px 4px}
+#music[aria-expanded=true]{border-color:#5694b8;background:#162f45}
+#music[aria-expanded=true]:after{transform:rotate(-45deg);margin-bottom:-4px}
+#music svg{width:17px;color:var(--ice)}
+#player{display:grid;grid-template-columns:1fr 1.35fr 1fr;align-items:center;gap:3%;padding:10px 2%;margin:6px 0 10px;background:#101824;border-block:1px solid var(--line);font-size:13px}
+.song,.transport{min-width:0}
+#remove{font-size:13px;height:34px;padding:0 6px;color:var(--ice);border-color:transparent;background:transparent}
+#remove:disabled{color:#8494a9;cursor:default}
+#song{min-width:0;width:100%;padding:2px 0;font:inherit;text-overflow:ellipsis}
+#song::file-selector-button{margin-right:10px;padding:10px 12px;font:inherit;font-weight:600;background:#1d344d;color:inherit;border:1px solid #3b5978;border-radius:4px;cursor:pointer}
+#song:hover::file-selector-button{border-color:var(--ice)}
+audio{display:block;width:100%;height:40px}
+#musicState{margin:6px 0 0;color:var(--muted);line-height:18px;overflow-wrap:anywhere}
+#musicState[data-state=error]{color:#ff94a5}
+#bands{display:grid;gap:9px}
+#bands div{display:grid;align-items:center;grid-template-columns:42px 62px 1fr 40px;gap:6px}
+#bands span{color:var(--muted)}
+#bands b{text-align:right;font-weight:500}
+#bands i{height:5px;background:#283648}
+#bands i:before{content:'';display:block;height:100%;background:var(--paint);transform-origin:left;transform:scaleX(var(--level))}
 svg{width:100%;height:auto;display:block}
 .left{--paint:var(--left);--level:var(--left-level,0)}
 .dash{--paint:var(--dash);--level:var(--dash-level,0)}
@@ -26,55 +54,110 @@ svg{width:100%;height:auto;display:block}
 #neon stop,.sample stop{stop-color:var(--paint)}
 #power stop{stop-color:white;stop-opacity:var(--level)}
 #reflections g{fill:var(--paint);opacity:var(--level)}
-#templates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#collections,#templates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#collections{margin-bottom:10px;box-shadow:inset 0 -1px var(--line)}
+#collections button{height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--muted);font-weight:500}
+#collections button:hover{color:#fff;background:#101a28}
+#collections button[aria-selected=true]{color:#fff;background:linear-gradient(transparent,#12263a);box-shadow:inset 0 -2px var(--ice);font-weight:600}
 .choice{position:relative;cursor:pointer;touch-action:manipulation}
 .choice input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.card{display:block;height:100%;padding:5px 15px 11px;background:linear-gradient(#131b27,#0e141d);border:1px solid #2d394b;border-radius:8px}
+.card{display:block;height:100%;padding:5px 15px 10px;background:linear-gradient(#131b27,#0e141d);border:1px solid #2d394b;border-radius:6px}
 .sample{height:30px;margin-bottom:2px;overflow:visible}
 .card strong{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:17px;line-height:20px;letter-spacing:-.02em}
 .card strong:after{content:'';flex:none;width:14px;height:14px;border-radius:50%;border:1px solid #607088}
 .pattern{display:block;margin-top:2px;color:#adbbcd;font-size:13px;line-height:16px}
-.choice:hover .card,button:hover{border-color:#819bb6}
+.choice:hover .card,button:hover,.tools a:hover,#music:hover,#remove:not(:disabled):hover{border-color:#819bb6}
 .choice input:checked+.card{border-color:#bbebff;box-shadow:inset 0 0 0 1px #8ad8ff;background:linear-gradient(#1e3246,#162333)}
 .choice input:checked+.card strong:after{background:#c0eeff;border-color:#c0eeff;box-shadow:inset 0 0 0 3px #162333}
 .choice input:checked+.card .pattern{color:#cceaff}
 @media(prefers-reduced-motion:no-preference){#neon stop{transition:stop-color .25s}#reflections g{transition:fill .25s}.card{transition:border-color .15s}}
-section{padding:12px 18px;background:#10151e;border:1px solid #242d3b;border-radius:9px;gap:3vw}
+.controls{padding:12px 18px;background:#10151e;border:1px solid #242d3b;border-radius:7px;gap:3vw}
 .speed{flex:1;min-width:0}.row{gap:10px}
-button{background:#1b2431;color:inherit;border:1px solid #354154;border-radius:5px;font:600 15px Arial;padding:0 20px;height:48px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;white-space:nowrap}
+.pedals button{touch-action:none}
 button.active,button:active{background:#234a68;border-color:#8de4ff}
-#drive{min-width:154px;background:#10324a;color:#9fe6ff;border-color:#285979}
-#drive[aria-pressed=false]{background:#1178cf;color:white}
-button:focus-visible,#speed:focus-visible,.choice input:focus-visible+.card{outline:2px solid #7ce5ff;outline-offset:3px}
-#speed{display:block;width:100%;accent-color:#5cdcff;margin:6px 0 0;height:24px;cursor:pointer}
-footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
+#drive{min-width:162px;background:#10324a;color:#9fe6ff;border-color:#285979}
+#drive[aria-pressed=false]{background:#126eb9;color:white}
+#drive:hover{border-color:var(--ice)}
+#mode{margin-left:10px;color:var(--ice)}
+#speed{display:block;width:100%;accent-color:#73d6ff;margin:6px 0 0;height:24px;cursor:pointer}
+footer{display:flex;justify-content:space-between;gap:10px;color:#9baabe;font-size:13px;line-height:18px}
 #error{position:absolute;inset:0;background:#10151e;padding:10%;text-align:center}
+@media(min-width:861px) and (max-height:865px){
+  main{padding:10px 0;gap:9px}h1{font-size:26px}.stats{padding:9px 2% 4px}output{line-height:26px}
+  #collections{margin-bottom:8px}#collections button{height:38px}
+  .card{padding:3px 13px 8px}.sample{height:25px}
+  .controls{padding:9px 16px}.controls button{height:44px}
+}
 @media(max-width:860px){
-  header,.brand{gap:10px}.tag{font-size:9px;padding:7px}.mark{width:7px;height:27px;box-shadow:9px 0 #2253cd,18px 0 #e73648;margin-right:16px}
-  #templates{gap:8px}.card{padding:5px 9px 10px}.card strong{font-size:15px}
-  section{flex-wrap:wrap;padding:14px;gap:14px}.speed{flex-basis:100%;order:-1}button{padding:0 13px}
+  header,.brand,.tools{gap:10px}.mark{width:7px;height:27px;box-shadow:9px 0 #2253cd,18px 0 #e73648;margin-right:16px}
+  .stats{padding:10px 12px 4px}small,.speed label,.tag{font-size:10px;letter-spacing:.09em}
+  #music{padding:0 10px;min-width:104px}#player{grid-template-columns:1fr 1.2fr;gap:14px;padding:12px}
+  #bands{grid-column:1/-1;gap:7px}#collections,#templates{gap:8px}
+  .card{padding:5px 9px 10px}.card strong{font-size:15px}
+  .controls{flex-wrap:wrap;padding:14px;gap:14px}.speed{flex-basis:100%;order:-1}button{padding:0 13px}
+  footer{font-size:12px;line-height:16px;display:block;text-align:center}footer span{display:block}
 }
 @media(max-width:700px){
+  .stats{grid-template-columns:1fr auto;gap:10px}output{line-height:24px}
+  .readings{grid-column:1/-1;grid-row:2;border-top:1px solid var(--line);padding-top:9px}
+  #player{grid-template-columns:100%;gap:10px}#song{padding:0}
+  #collections{gap:0}#collections button{font-size:14px}
   #templates{grid-template-columns:repeat(6,minmax(0,1fr))}.choice{grid-column:span 2}.choice:nth-child(n+4){grid-column:span 3}
-  .stats{grid-template-columns: .8fr 1fr 1.2fr}.stats output{line-height:24px}
-  small,.speed label{font-size:10px}footer span{display:block}
 }
 @media(max-width:540px){
-  h1{font-size:18px}.tag:before{display:none}#motion{font-size:14px}
-  .sample{height:25px}.card{padding:4px 8px 9px}.card strong:after{width:12px;height:12px}
-  .pattern{font-size:12px}.row{gap:8px}section{display:grid;grid-template-columns:100%;gap:9px;padding:11px}
+  h1{font-size:19px}.tag{display:none}.tools a{height:40px;padding:0 12px;font-size:13px}#motion{font-size:15px}
+  #collections{grid-template-columns:.94fr 1.2fr 1.1fr .88fr 1fr;margin-bottom:8px}
+  #collections button{font-size:clamp(11px,3.25vw,14px)}#templates{gap:6px}
+  .sample{height:22px}.card{padding:3px 7px 8px}.card strong{font-size:14px;line-height:17px}.card strong:after{width:10px;height:10px}
+  .pattern{font-size:12px}.row{gap:8px}.controls{display:grid;grid-template-columns:100%;gap:9px;padding:11px}
   .pedals button{flex:1}button{height:44px}
 }
-@media(max-width:340px){
-  .tag{letter-spacing:.06em;padding:5px}.brand{gap:6px}#templates{grid-template-columns:1fr 1fr}
+@media(max-width:370px){
+  .brand{gap:6px}h1{font-size:17px}.tools a,#music{padding:0 8px;font-size:12px;gap:5px}small,.speed label{letter-spacing:.04em}
+  .pedals button{padding:0 4px;font-size:13px}.card strong:after{display:none}
+}
+@media(max-width:310px){
+  .mark,#music svg,.speed small{display:none}#music{min-width:0}h1{font-size:15px}
+  #collections,#templates{grid-template-columns:1fr 1fr}#collections button:last-child{grid-column:span 2}
   .choice,.choice:nth-child(n+4){grid-column:span 1}.choice:last-child{grid-column:span 2}
-  .pedals button{padding:0 4px;font-size:13px}.stats small{letter-spacing:.06em}
+  .readings{grid-template-columns:.65fr .9fr 1.25fr}.readings small{font-size:9px}#motion{font-size:13px}
 }
 </style>
 <main>
-<header><div class="brand"><i class="mark"></i><div><small>G80 M3 &nbsp; / &nbsp; Interior</small><h1>Automatic cabin lighting</h1></div></div><span class="tag">Simulation</span></header>
+<header>
+  <div class="brand"><i class="mark"></i><div><small>G80 M3 &nbsp; / &nbsp; Interior</small><h1>Ambient lighting</h1></div></div>
+  <div class="tools"><span class="tag">Simulation</span><a href="id8-options.html">ID8 options</a></div>
+</header>
 <figure>
-<figcaption class="stats"><div><small>MPH</small><output id="mph" aria-live="off">0</output></div><div><small>Opacity</small><output id="alpha" aria-live="off">0%</output></div><div><small>Motion</small><output id="motion" aria-live="polite">Waiting</output></div></figcaption>
+<figcaption>
+  <div class="stats">
+    <div><small id="series">Preset</small><output id="preset" aria-live="polite">Loading</output></div>
+    <div class="readings">
+      <div><small>MPH</small><output id="mph" aria-live="off">0</output></div>
+      <div><small id="levelLabel">MPH fade</small><output id="alpha" aria-live="off">0%</output></div>
+      <div><small>Motion</small><output id="motion" aria-live="polite">Waiting</output></div>
+    </div>
+    <button id="music" aria-controls="player" aria-expanded="false">
+      <svg viewBox="0 0 20 20" aria-hidden="true" fill="currentColor"><path d="M6 4L18 1V14H16V5L8 7V16H6Z"/><ellipse cx="4.5" cy="16" rx="3.5" ry="2.6"/><ellipse cx="14.5" cy="14" rx="3.5" ry="2.6"/></svg>
+      <span id="musicLabel">Music</span>
+    </button>
+  </div>
+  <div id="player" role="region" aria-label="Music lighting" hidden>
+    <div class="song">
+      <div class="row"><label for="song">Local song</label><button id="remove" disabled>Remove</button></div>
+      <input type="file" accept="audio/*" id="song" aria-describedby="musicState">
+    </div>
+    <div class="transport">
+      <audio id="audio" controls preload="metadata" aria-label="Local song playback"></audio>
+      <p id="musicState" role="status"></p>
+    </div>
+    <div id="bands" aria-live="off">
+      <div class="left">Bass <span>Left door</span><i></i><b id="leftBand"></b></div>
+      <div class="dash">Mid <span>Dash</span><i></i><b id="dashBand"></b></div>
+      <div class="right">Treble <span>Right door</span><i></i><b id="rightBand"></b></div>
+    </div>
+  </div>
+</figcaption>
 <svg id="cockpit" viewBox="0 120 1400 490" role="img" aria-label="Night view of the cockpit with ambient lighting on the doors and dashboard" xmlns:xlink="http://www.w3.org/1999/xlink">
 <defs>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#060a10"/><stop offset="1" stop-color="#233951"/></linearGradient>
@@ -134,6 +217,7 @@ footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
 <path fill="#fff" d="M683 273l12-22 6 25-9-7Z"/>
 <path stroke="#f64356" stroke-width="4" fill="none" d="M339 225L288 265L314 294M475 225L526 265L500 294"/>
 <path fill="#fff" d="M368 243h12v2h-12zM434 243h12v2h-12z"/>
+<text x="407" y="204" text-anchor="middle" fill="#a6c4df" font-size="10" letter-spacing="2">MPH</text>
 <text id="cluster" x="407" y="235" text-anchor="middle" fill="white" font-size="31">0</text>
 <path fill="url(#hide)" stroke="#495663" stroke-width="4" d="M595 455H770L870 610H495Z"/>
 <path fill="#040608" d="M606 468H759L789 520H574Z"/>
@@ -144,12 +228,18 @@ footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
 <path fill="#07090d" stroke="url(#metal)" stroke-width="7" d="M-45 30L-19 132H19L45 30Z"/>
 <use xlink:href="#spoke"/><use xlink:href="#spoke" transform="scale(-1 1)"/>
 <circle r="132" fill="none" stroke="#040508" stroke-width="40"/><circle r="132" fill="none" stroke="url(#hide)" stroke-width="33"/><circle r="115" fill="none" stroke="#475160" stroke-dasharray="3 4"/>
+<g transform="translate(-8 91) skewX(-24)"><path fill="#58c4ff" d="M0 0h5v9H0Z"/><path fill="#244fce" d="M6 0h5v9H6Z"/><path fill="#e73648" d="M12 0h5v9H12Z"/></g>
 <circle r="64" fill="url(#hide)" stroke="#030405" stroke-width="6"/><circle r="25" fill="#030508" stroke="#8495a7" stroke-width="2"/><circle r="18" fill="#ddd"/><path fill="#367abd" d="M0 0V-18A18 18 0 0 0 -18 0ZM0 0V18A18 18 0 0 0 18 0Z"/>
 </g>
 </svg>
 <div id="error" hidden role="alert">Cannot load the lighting templates. Keep this page in docs beside the apps folder and reload.</div>
 </figure>
-<div id="templates" role="radiogroup" aria-label="Lighting template"></div>
+<section id="library" aria-label="Lighting presets">
+  <div id="collections" role="tablist" aria-label="Collections"></div>
+  <div id="collection" role="tabpanel">
+    <div id="templates" role="radiogroup" aria-label="Lighting preset"></div>
+  </div>
+</section>
 <template id="swatch">
 <label class="choice">
 <input type="radio" name="template">
@@ -162,10 +252,18 @@ footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
 </span>
 </label>
 </template>
-<section aria-label="Drive controls"><button id="drive" aria-pressed="true">Ⅱ &nbsp; Pause drive</button><div class="speed"><div class="row"><label for="speed">Set speed</label><small>0 – 100 MPH</small></div><input type="range" min="0" max="100" value="0" id="speed"></div><div class="row pedals"><button id="brake">− &nbsp; Brake</button><button id="gas">+ &nbsp; Accelerate</button></div></section>
-<footer>Hold a pedal or drag the slider to take control. <span>Local simulation only. No vehicle connection.</span></footer>
+<section class="controls" id="controls" aria-label="Drive controls">
+  <button id="drive" aria-pressed="true">Ⅱ &nbsp; Pause drive</button>
+  <div class="speed">
+    <div class="row"><label for="speed">Set speed <span id="mode">20 s demo</span></label><small>0 – 100 MPH</small></div>
+    <input type="range" min="0" max="100" value="0" id="speed">
+  </div>
+  <div class="row pedals"><button id="brake">− &nbsp; Brake</button><button id="gas">+ &nbsp; Accelerate</button></div>
+</section>
+<footer>Hold a pedal or drag the slider for manual control. <span>Browser simulation only. No vehicle connection.</span></footer>
 </main>
 <script src="../apps/bishal_m3/ambientfade.js"></script>
+<script src="ambient-music.js"></script>
 <script>
 (function () {
   'use strict';
@@ -173,8 +271,7 @@ footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
   var api = window.AmbientFade, cockpit = el('cockpit'), choices = el('templates');
   if (!api || !api.templates || !api.templates.length) {
     el('error').hidden = false;
-    choices.style.display = document.querySelector('section').style.display = 'none';
-    document.querySelector('footer').style.display = 'none';
+    el('library').hidden = el('controls').hidden = el('music').hidden = true;
     return;
   }
   var fade = api.create(api.templates[0].id), speed = el('speed'), drive = el('drive');
@@ -184,8 +281,26 @@ footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
       node.style.setProperty('--' + zone, template.colors[index]);
     });
   }
-  palette(cockpit, api.templates[0]);
-  api.templates.forEach(function (template, index) {
+  var groups = [], active, bands = el('bands');
+  api.templates.forEach(function (template) {
+    var name = template.collection || 'Originals';
+    var group = groups[groups.length - 1];
+    if (!group || group.name !== name) {
+      group = { name: name, items: [], selected: template, tab: document.createElement('button') };
+      groups.push(group);
+    }
+    group.items.push(template);
+  });
+  function select(template) {
+    active.selected = template;
+    fade.select(template.id);
+    palette(cockpit, template);
+    palette(bands, template);
+    var number = api.templates.indexOf(template) + 1;
+    show('series', active.name + ' · ' + String(number).padStart(2, '0') + ' / ' + api.templates.length);
+    show('preset', template.name);
+  }
+  function swatch(template, index) {
     var choice = el('swatch').content.firstElementChild.cloneNode(true);
     var radio = choice.querySelector('input'), gradient = 'sample-' + index;
     palette(choice, template);
@@ -195,14 +310,67 @@ footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
     choice.querySelector('.pattern').textContent = template.pattern;
     choice.title = template.riseMs / 1000 + ' s fade in / ' + template.fallMs / 1000 + ' s fade out';
     radio.value = template.id;
-    radio.checked = index === 0;
-    radio.onchange = function () {
-      if (!radio.checked) return;
-      fade.select(template.id);
-      palette(cockpit, template);
-    };
+    radio.checked = template === active.selected;
+    radio.onchange = function () { if (radio.checked) select(template); };
     choices.appendChild(choice);
+  }
+  function openGroup(group) {
+    if (group === active) return;
+    active = group;
+    groups.forEach(function (item) {
+      item.tab.setAttribute('aria-selected', String(item === group));
+      item.tab.tabIndex = item === group ? 0 : -1;
+    });
+    el('collection').setAttribute('aria-labelledby', group.tab.id);
+    choices.textContent = '';
+    group.items.forEach(swatch);
+    select(group.selected);
+  }
+  groups.forEach(function (group, index) {
+    var tab = group.tab;
+    tab.id = 'group-' + index;
+    tab.textContent = group.name;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', 'collection');
+    tab.onclick = function () { openGroup(group); };
+    tab.onkeydown = function (event) {
+      var next;
+      if (event.key === 'ArrowRight') next = (index + 1) % groups.length;
+      else if (event.key === 'ArrowLeft') next = (index + groups.length - 1) % groups.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = groups.length - 1;
+      else return;
+      event.preventDefault();
+      openGroup(groups[next]);
+      groups[next].tab.focus();
+    };
+    el('collections').appendChild(tab);
   });
+  openGroup(groups[0]);
+
+  var music, toggle = el('music'), player = el('player'), audio = el('audio');
+  function expand(open) {
+    player.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (!open) audio.pause();
+  }
+  function musicState(state, message) {
+    el('musicState').setAttribute('data-state', state);
+    show('musicState', state === 'empty' ? 'Choose a song and press Play. No uploads.' : message);
+    el('remove').disabled = state === 'empty' || state === 'error';
+    if (state === 'playing') expand(true);
+  }
+  toggle.onclick = function () {
+    expand(player.hidden);
+    if (player.hidden || music) return;
+    if (!window.AmbientMusic) {
+      musicState('error', 'Music unavailable. Keep ambient-music.js beside this page and reload.');
+      el('song').disabled = true;
+      return;
+    }
+    music = window.AmbientMusic.attach(el('song'), audio, musicState);
+  };
+  el('remove').onclick = function () { music.clear(); };
 
   var automatic = true, mph = 0, elapsed = 0, last = null, pedal = null;
   var paused = false, clock = 0, cycle = 20000;
@@ -216,6 +384,7 @@ footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
     if (paused) last = performance.now();
     paused = !!pause;
     automatic = auto;
+    show('mode', auto ? '20 s demo' : paused ? 'Paused' : 'Manual');
     drive.setAttribute('aria-pressed', String(auto));
     drive.textContent = auto ? 'Ⅱ   Pause drive' : '▶   Resume drive';
   }
@@ -266,24 +435,39 @@ footer{color:#9baabe;text-align:center;font-size:13px;line-height:18px}
     }
     return state;
   }
+  function percent(value) {
+    return value > 0 && value < .005 ? '<1%' : Math.round(100 * value) + '%';
+  }
+  var driveState;
   function frame(now) {
-    if (paused) return requestAnimationFrame(frame);
-    var dt = last === null ? 0 : Math.max(0, now - last);
-    last = now;
-    // One full drive settles every fade. Skip older cycles after a long suspension.
-    if (dt > cycle) dt = cycle + dt % cycle;
-    while (dt > 100) {
-      step(100);
-      dt -= 100;
+    // Keep the drive's phase independent of playback, even with the drive paused.
+    if (!paused || !driveState) {
+      var dt = last === null ? 0 : Math.max(0, now - last);
+      last = now;
+      // One full drive settles every fade. Skip older cycles after a long suspension.
+      if (dt > cycle) dt = cycle + dt % cycle;
+      while (dt > 100) {
+        step(100);
+        dt -= 100;
+      }
+      driveState = step(dt);
+      var value = String(Math.round(mph));
+      if (speed.value !== value) speed.value = value;
+      show('mph', value);
+      show('cluster', value);
+      show('motion', clock < directionUntil ? direction : driveState.motion);
     }
-    var state = step(dt), value = String(Math.round(mph));
-    if (speed.value !== value) speed.value = value;
-    show('mph', value);
-    show('cluster', value);
-    show('alpha', state.alpha > 0 && state.alpha < .005 ? '<1%' : Math.round(100 * state.alpha) + '%');
-    show('motion', clock < directionUntil ? direction : state.motion);
+    var levels = music && !player.hidden && music.levels();
+    show('levelLabel', levels ? 'Source' : 'MPH fade');
+    show('alpha', levels ? 'Music' : percent(driveState.alpha));
+    show('musicLabel', levels ? 'Back to MPH' : 'Music');
     zones.forEach(function (zone, index) {
-      cockpit.style.setProperty('--' + zone + '-level', state.levels[index]);
+      var key = '--' + zone + '-level';
+      cockpit.style.setProperty(key, levels ? levels[index] : driveState.levels[index]);
+      if (!player.hidden) {
+        bands.style.setProperty(key, levels ? levels[index] : 0);
+        show(zone + 'Band', levels ? percent(levels[index]) : '');
+      }
     });
     requestAnimationFrame(frame);
   }
